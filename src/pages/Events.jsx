@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/supabase";
+import "./Events.css";
 
 function Events() {
   const navigate = useNavigate();
@@ -10,20 +11,16 @@ function Events() {
   const [user, setUser] = useState(null);
   const [registeredEventIds, setRegisteredEventIds] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [registeringId, setRegisteringId] = useState(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     fetchEventsAndRegistrations();
   }, []);
 
-  // Fetch events and check login status
   const fetchEventsAndRegistrations = async () => {
     setLoading(true);
     setError("");
 
-    // Check whether a user is logged in
     const { data: authData, error: authError } =
       await supabase.auth.getSession();
 
@@ -36,7 +33,6 @@ function Events() {
     const currentUser = authData.session?.user || null;
     setUser(currentUser);
 
-    // Fetch all events
     const { data: eventData, error: eventError } = await supabase
       .from("events")
       .select("*")
@@ -50,7 +46,6 @@ function Events() {
 
     setEvents(eventData || []);
 
-    // Fetch registrations if the user is logged in
     if (currentUser) {
       const { data: registrations, error: registrationError } =
         await supabase
@@ -66,41 +61,13 @@ function Events() {
           (registrations || []).map((item) => item.event_id)
         );
       }
+    } else {
+      setRegisteredEventIds([]);
     }
 
     setLoading(false);
   };
 
-  // Register for an event
-  const handleRegistration = async (eventId) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-
-    setRegisteringId(eventId);
-    setError("");
-    setSuccess("");
-
-    const { error: registrationError } = await supabase
-      .from("event_registrations")
-      .insert({
-        event_id: eventId,
-        user_id: user.id,
-        status: "registered",
-      });
-
-    if (registrationError) {
-      setError(registrationError.message);
-    } else {
-      setRegisteredEventIds((previous) => [...previous, eventId]);
-      setSuccess("You have successfully registered for the event!");
-    }
-
-    setRegisteringId(null);
-  };
-
-  // Check whether registration is open
   const isRegistrationOpen = (event) => {
     const now = new Date();
 
@@ -112,98 +79,158 @@ function Events() {
     );
   };
 
+  const formatDate = (date) => {
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const formatTime = (date) => {
+    return new Date(date).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
   return (
-    <div
-      style={{
-        padding: "40px 20px",
-        maxWidth: "1100px",
-        margin: "auto",
-      }}
-    >
-      <h1>TechWiz Events & Activities</h1>
+    <main className="events-page">
+      <section className="events-hero neon-grid">
+        <div className="events-hero-content">
+          <span className="events-eyebrow">
+            <span className="live-dot"></span>
+            TECHWIZ COMMUNITY
+          </span>
 
-      <p>Explore upcoming events, workshops and activities.</p>
+          <h1>
+            Explore Our <span className="neon-text">Events</span>
+          </h1>
 
-      {loading && <p>Loading events...</p>}
+          <p>
+            Discover workshops, exciting activities and technology
+            experiences. Learn, connect and grow with the TechWiz community.
+          </p>
 
-      {error && (
-        <p style={{ color: "red" }}>{error}</p>
-      )}
+          <a href="#events-list" className="events-explore-btn">
+            Explore Events <span>↓</span>
+          </a>
+        </div>
 
-      {success && (
-        <p style={{ color: "green" }}>{success}</p>
-      )}
+        <div className="events-hero-decoration">
+          <div className="orbit orbit-one"></div>
+          <div className="orbit orbit-two"></div>
+          <div className="orbit-center">TW</div>
+        </div>
+      </section>
 
-      {!loading && !error && events.length === 0 && (
-        <p>No events available right now. Check back soon!</p>
-      )}
+      <section className="events-content" id="events-list">
+        <div className="events-section-heading">
+          <div>
+            <span className="section-label">WHAT'S HAPPENING</span>
+            <h2>Events & Activities</h2>
+            <p>Find your next opportunity to learn and innovate.</p>
+          </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: "24px",
-          marginTop: "30px",
-        }}
-      >
-        {events.map((event) => {
-          const isRegistered = registeredEventIds.includes(event.id);
-          const canRegister = isRegistrationOpen(event);
+          <span className="events-count">
+            {events.length} {events.length === 1 ? "EVENT" : "EVENTS"}
+          </span>
+        </div>
 
-          return (
-            <div
-              key={event.id}
-              style={{
-                padding: "24px",
-                border: "1px solid #ddd",
-                borderRadius: "14px",
-                background: "#f8fafc",
-                color: "#222",
-              }}
-            >
-              <h2>{event.title}</h2>
+        {loading && (
+          <div className="events-message">
+            <div className="events-spinner"></div>
+            <p>Loading exciting events...</p>
+          </div>
+        )}
 
-              <p>{event.description}</p>
+        {error && (
+          <div className="events-alert error-alert">
+            <span>!</span>
+            {error}
+          </div>
+        )}
 
-              <p>
-                <strong>Date:</strong>{" "}
-                {new Date(event.event_date).toLocaleString()}
-              </p>
+        {!loading && !error && events.length === 0 && (
+          <div className="events-empty">
+            <div className="empty-icon">✦</div>
+            <h3>No events available yet</h3>
+            <p>New opportunities are coming soon. Stay connected!</p>
+          </div>
+        )}
 
-              <p>
-                <strong>Venue:</strong>{" "}
-                {event.venue || "To be announced"}
-              </p>
+        {!loading && events.length > 0 && (
+          <div className="events-grid">
+            {events.map((event) => {
+              const isRegistered = registeredEventIds.includes(event.id);
+              const canRegister = isRegistrationOpen(event);
 
-              <p>
-                <strong>Status:</strong> {event.status}
-              </p>
+              return (
+                <article className="event-card" key={event.id}>
+                  <div className="event-card-top">
+                    <span className={`event-status status-${event.status}`}>
+                      {event.status}
+                    </span>
+                    <span className="event-star">✧</span>
+                  </div>
 
-              {isRegistered ? (
-                <button disabled>
-                  Registered ✓
-                </button>
-              ) : canRegister ? (
-                <button
-                  onClick={() => handleRegistration(event.id)}
-                  disabled={registeringId === event.id}
-                >
-                  {registeringId === event.id
-                    ? "Registering..."
-                    : user
-                      ? "Register Now"
-                      : "Login to Register"}
-                </button>
-              ) : (
-                <button disabled>
-                  Registration Closed
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                  <div className="event-date-box">
+                    <span className="event-date-day">
+                      {new Date(event.event_date).getDate()}
+                    </span>
+                    <span className="event-date-month">
+                      {new Date(event.event_date).toLocaleDateString("en-IN", {
+                        month: "short",
+                      })}
+                    </span>
+                  </div>
+
+                  <h3>{event.title}</h3>
+
+                  <p className="event-description">
+                    {event.description || "More details coming soon."}
+                  </p>
+
+                  <div className="event-details">
+                    <div className="event-detail">
+                      <span className="detail-icon">◷</span>
+                      <span>
+                        {formatDate(event.event_date)} ·{" "}
+                        {formatTime(event.event_date)}
+                      </span>
+                    </div>
+
+                    <div className="event-detail">
+                      <span className="detail-icon">⌖</span>
+                      <span>{event.venue || "Venue to be announced"}</span>
+                    </div>
+                  </div>
+
+                  <div className="event-card-footer">
+                    {isRegistered ? (
+                      <button className="event-btn registered-btn" disabled>
+                        ✓ Registered
+                      </button>
+                    ) : canRegister ? (
+                      <button
+                        className="event-btn register-btn"
+                        onClick={() => navigate(`/events/${event.id}`)}
+                      >
+                        View Details & Register →
+                      </button>
+                    ) : (
+                      <button className="event-btn closed-btn" disabled>
+                        Registration Closed
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
 
