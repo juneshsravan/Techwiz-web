@@ -18,12 +18,14 @@ function Events() {
     fetchEventsAndRegistrations();
   }, []);
 
+  // Fetch events and check login status
   const fetchEventsAndRegistrations = async () => {
     setLoading(true);
     setError("");
 
+    // Check whether a user is logged in
     const { data: authData, error: authError } =
-      await supabase.auth.getUser();
+      await supabase.auth.getSession();
 
     if (authError) {
       setError(authError.message);
@@ -31,9 +33,10 @@ function Events() {
       return;
     }
 
-    const currentUser = authData.user;
+    const currentUser = authData.session?.user || null;
     setUser(currentUser);
 
+    // Fetch all events
     const { data: eventData, error: eventError } = await supabase
       .from("events")
       .select("*")
@@ -47,18 +50,20 @@ function Events() {
 
     setEvents(eventData || []);
 
+    // Fetch registrations if the user is logged in
     if (currentUser) {
       const { data: registrations, error: registrationError } =
         await supabase
           .from("event_registrations")
           .select("event_id")
-          .eq("user_id", currentUser.id);
+          .eq("user_id", currentUser.id)
+          .eq("status", "registered");
 
       if (registrationError) {
         setError(registrationError.message);
       } else {
         setRegisteredEventIds(
-          registrations.map((item) => item.event_id)
+          (registrations || []).map((item) => item.event_id)
         );
       }
     }
@@ -66,6 +71,7 @@ function Events() {
     setLoading(false);
   };
 
+  // Register for an event
   const handleRegistration = async (eventId) => {
     if (!user) {
       navigate("/login");
@@ -87,16 +93,14 @@ function Events() {
     if (registrationError) {
       setError(registrationError.message);
     } else {
-      setRegisteredEventIds((previous) => [
-        ...previous,
-        eventId,
-      ]);
+      setRegisteredEventIds((previous) => [...previous, eventId]);
       setSuccess("You have successfully registered for the event!");
     }
 
     setRegisteringId(null);
   };
 
+  // Check whether registration is open
   const isRegistrationOpen = (event) => {
     const now = new Date();
 
@@ -109,16 +113,16 @@ function Events() {
   };
 
   return (
-    <div style={{
-      padding: "40px 20px",
-      maxWidth: "1100px",
-      margin: "auto"
-    }}>
+    <div
+      style={{
+        padding: "40px 20px",
+        maxWidth: "1100px",
+        margin: "auto",
+      }}
+    >
       <h1>TechWiz Events & Activities</h1>
 
-      <p>
-        Explore upcoming events, workshops and activities.
-      </p>
+      <p>Explore upcoming events, workshops and activities.</p>
 
       {loading && <p>Loading events...</p>}
 
@@ -130,20 +134,20 @@ function Events() {
         <p style={{ color: "green" }}>{success}</p>
       )}
 
-      {!loading && events.length === 0 && !error && (
+      {!loading && !error && events.length === 0 && (
         <p>No events available right now. Check back soon!</p>
       )}
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-        gap: "24px",
-        marginTop: "30px"
-      }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gap: "24px",
+          marginTop: "30px",
+        }}
+      >
         {events.map((event) => {
-          const isRegistered =
-            registeredEventIds.includes(event.id);
-
+          const isRegistered = registeredEventIds.includes(event.id);
           const canRegister = isRegistrationOpen(event);
 
           return (
@@ -153,8 +157,8 @@ function Events() {
                 padding: "24px",
                 border: "1px solid #ddd",
                 borderRadius: "14px",
-                background: "#fff",
-                boxShadow: "0 3px 12px rgba(0,0,0,0.06)"
+                background: "#f8fafc",
+                color: "#222",
               }}
             >
               <h2>{event.title}</h2>
@@ -172,47 +176,26 @@ function Events() {
               </p>
 
               <p>
-                <strong>Status:</strong>{" "}
-                {event.status}
+                <strong>Status:</strong> {event.status}
               </p>
 
               {isRegistered ? (
-                <button disabled style={{
-                  padding: "10px 18px",
-                  background: "#198754",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "7px"
-                }}>
+                <button disabled>
                   Registered ✓
                 </button>
               ) : canRegister ? (
                 <button
                   onClick={() => handleRegistration(event.id)}
                   disabled={registeringId === event.id}
-                  style={{
-                    padding: "10px 18px",
-                    background: "#2563eb",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "7px",
-                    cursor: "pointer"
-                  }}
                 >
                   {registeringId === event.id
                     ? "Registering..."
                     : user
-                    ? "Register Now"
-                    : "Login to Register"}
+                      ? "Register Now"
+                      : "Login to Register"}
                 </button>
               ) : (
-                <button disabled style={{
-                  padding: "10px 18px",
-                  background: "#999",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "7px"
-                }}>
+                <button disabled>
                   Registration Closed
                 </button>
               )}

@@ -1,6 +1,10 @@
 import EditProfile from "./pages/EditProfile";
 import { Routes, Route } from "react-router-dom";
 import Events from "./pages/Events";
+import Announcements from "./pages/Announcements";
+import ManageEvents from "./pages/ManageEvents";
+import ManageAnnouncements from "./pages/ManageAnnouncements";
+import ManageRegistrations from "./pages/ManageRegistrations";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -85,6 +89,7 @@ function HomePage() {
     ["About", "#about"],
     ["Domains", "#domains"],
     ["Events", "#events"],
+    ["Announcements", "/announcements"],
     ["Team", "#team"],
   ];
 
@@ -512,6 +517,10 @@ function App() {
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/edit-profile" element={<EditProfile />} />
       <Route path="/events" element={<Events />} />
+      <Route path="/announcements" element={<Announcements />} />
+      <Route path="/manage-events" element={<ManageEvents />} />
+      <Route path="/manage-announcements" element={<ManageAnnouncements />} />
+      <Route path="/manage-registrations" element={<ManageRegistrations />} />
     </Routes>
   );
 }
