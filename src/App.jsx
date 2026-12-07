@@ -89,7 +89,7 @@ function HomePage() {
     ["Home", "#home"],
     ["About", "#about"],
     ["Domains", "#domains"],
-    ["Events", "#events"],
+    ["Events", "/events"],
     ["Announcements", "/announcements"],
     ["Team", "#team"],
   ];
