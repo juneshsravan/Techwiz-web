@@ -1,5 +1,11 @@
 import EditProfile from "./pages/EditProfile";
 import { Routes, Route } from "react-router-dom";
+import Events from "./pages/Events";
+import EventDetails from "./pages/EventDetails";
+import Announcements from "./pages/Announcements";
+import ManageEvents from "./pages/ManageEvents";
+import ManageAnnouncements from "./pages/ManageAnnouncements";
+import ManageRegistrations from "./pages/ManageRegistrations";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -83,7 +89,8 @@ function HomePage() {
     ["Home", "#home"],
     ["About", "#about"],
     ["Domains", "#domains"],
-    ["Events", "#events"],
+    ["Events", "/events"],
+    ["Announcements", "/announcements"],
     ["Team", "#team"],
   ];
 
@@ -510,6 +517,12 @@ function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/edit-profile" element={<EditProfile />} />
+      <Route path="/events" element={<Events />} />
+      <Route path="/events/:id" element={<EventDetails />} />
+      <Route path="/announcements" element={<Announcements />} />
+      <Route path="/manage-events" element={<ManageEvents />} />
+      <Route path="/manage-announcements" element={<ManageAnnouncements />} />
+      <Route path="/manage-registrations" element={<ManageRegistrations />} />
     </Routes>
   );
 }
