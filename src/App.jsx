@@ -1,5 +1,6 @@
 import EditProfile from "./pages/EditProfile";
 import { Routes, Route } from "react-router-dom";
+import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -510,6 +511,7 @@ function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/edit-profile" element={<EditProfile />} />
+      <Route path="/events" element={<Events />} />
     </Routes>
   );
 }
