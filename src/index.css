@@ -1,0 +1,49 @@
+
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #050711;
+  color: white;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+::selection {
+  background: #00e5ff;
+  color: #050711;
+}
+
+.neon-text {
+  background: linear-gradient(
+    90deg,
+    #00e5ff,
+    #8b5cf6,
+    #d946ef
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 15px rgba(0, 229, 255, 0.25));
+}
+
+.neon-grid {
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.035) 1px, transparent 1px);
+  background-size: 50px 50px;
+  background-position: center;
+}
+
+a {
+  text-decoration: none;
+}
