@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../services/supabase";
+import "./Announcements.css";
 
 function Announcements() {
   const [announcements, setAnnouncements] = useState([]);
@@ -31,51 +32,113 @@ function Announcements() {
   };
 
   return (
-    <div style={{
-      padding: "40px 20px",
-      maxWidth: "1100px",
-      margin: "auto"
-    }}>
-      <h1>TechWiz Announcements</h1>
-      <p>Stay updated with the latest club news and updates.</p>
+    <main className="announcements-page">
+      <section className="announcements-hero neon-grid">
+        <div className="announcements-hero-content">
+          <span className="announcements-eyebrow">
+            <span className="live-dot"></span>
+            TECHWIZ COMMUNITY
+          </span>
 
-      {loading && <p>Loading announcements...</p>}
+          <h1>
+            Latest <span className="neon-text">Announcements</span>
+          </h1>
 
-      {error && (
-        <p style={{ color: "red" }}>{error}</p>
-      )}
+          <p>
+            Stay connected with TechWiz. Discover the latest club
+            news, important updates and exciting opportunities.
+          </p>
+        </div>
 
-      {!loading && !error && announcements.length === 0 && (
-        <p>No announcements available right now. Check back soon!</p>
-      )}
+        <div className="announcement-hero-decoration">
+          <div className="announcement-orbit orbit-one"></div>
+          <div className="announcement-orbit orbit-two"></div>
+          <div className="announcement-center">TW</div>
+        </div>
+      </section>
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-        gap: "20px",
-        marginTop: "30px"
-      }}>
-        {announcements.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              padding: "24px",
-              border: "1px solid #ddd",
-              borderRadius: "12px",
-              background: "#f8fafc",
-              color: "#222"
-            }}
-          >
-            <p><strong>{item.category}</strong></p>
-            <h2>{item.title}</h2>
-            <p>{item.message}</p>
-            <small>
-              {new Date(item.created_at).toLocaleString()}
-            </small>
+      <section className="announcements-content">
+        <div className="announcements-heading">
+          <div>
+            <span className="section-label">STAY INFORMED</span>
+            <h2>Club Updates</h2>
+            <p>Everything happening in the TechWiz community.</p>
           </div>
-        ))}
-      </div>
-    </div>
+
+          <span className="announcement-count">
+            {announcements.length}{" "}
+            {announcements.length === 1
+              ? "ANNOUNCEMENT"
+              : "ANNOUNCEMENTS"}
+          </span>
+        </div>
+
+        {loading && (
+          <div className="announcements-message">
+            <div className="events-spinner"></div>
+            <p>Loading announcements...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="announcement-alert">
+            <span>!</span>
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && announcements.length === 0 && (
+          <div className="announcements-empty">
+            <div className="announcement-empty-icon">✦</div>
+            <h3>No announcements yet</h3>
+            <p>
+              There are no new updates right now.
+              Check back soon!
+            </p>
+          </div>
+        )}
+
+        {!loading && !error && announcements.length > 0 && (
+          <div className="announcements-grid">
+            {announcements.map((item) => (
+              <article
+                className="announcement-card"
+                key={item.id}
+              >
+                <div className="announcement-card-top">
+                  <span className="announcement-category">
+                    {item.category || "GENERAL"}
+                  </span>
+                  <span className="announcement-star">✧</span>
+                </div>
+
+                <div className="announcement-icon">✦</div>
+
+                <h3>{item.title}</h3>
+
+                <p className="announcement-message-text">
+                  {item.message}
+                </p>
+
+                <div className="announcement-card-footer">
+                  <span>TECHWIZ UPDATE</span>
+                  <small>
+                    {new Date(item.created_at).toLocaleDateString(
+                      "en-IN",
+                      {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      }
+                    )}
+                  </small>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
 
