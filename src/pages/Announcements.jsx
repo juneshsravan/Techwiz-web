@@ -1,9 +1,12 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/supabase";
 import "./Announcements.css";
 
 function Announcements() {
+  const navigate = useNavigate();
+
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,6 +36,14 @@ function Announcements() {
 
   return (
     <main className="announcements-page">
+      <button
+        type="button"
+        className="announcement-back-home"
+        onClick={() => navigate("/")}
+      >
+        ← Back to Home
+      </button>
+
       <section className="announcements-hero neon-grid">
         <div className="announcements-hero-content">
           <span className="announcements-eyebrow">
