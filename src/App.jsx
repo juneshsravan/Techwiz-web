@@ -9,6 +9,11 @@ import ManageAnnouncements from "./pages/ManageAnnouncements";
 import ManageRegistrations from "./pages/ManageRegistrations";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminMembers from "./pages/AdminMembers";
+import AdminDomains from "./pages/AdminDomains.jsx";
+import AdminProjects from "./pages/AdminProjects";
+import AdminCertificates from "./pages/AdminCertificates";
+import AdminResources from "./pages/AdminResources";
+import AdminActivityLogs from "./pages/AdminActivityLogs";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -485,6 +490,11 @@ function App() {
       <Route path="/manage-events" element={<ManageEvents />} />
       <Route path="/manage-announcements" element={<ManageAnnouncements />} />
       <Route path="/manage-registrations" element={<ManageRegistrations />} />
+      <Route path="/manage-domains" element={<AdminDomains />} />
+      <Route path="/manage-projects" element={<AdminProjects />}/>
+      <Route path="/admin-certificates"element={<AdminCertificates />}/>
+      <Route path="/admin/resources"element={<AdminResources />}/>
+      <Route path="/admin/activity-logs"element={<AdminActivityLogs />}/>
     </Routes>
   );
 }
