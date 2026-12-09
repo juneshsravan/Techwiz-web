@@ -5,6 +5,17 @@ import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
 
 import EditProfile from "./pages/EditProfile";
+
+import EditProfile from "./pages/EditProfile";
+import { Routes, Route } from "react-router-dom";
+import Events from "./pages/Events";
+import EventDetails from "./pages/EventDetails";
+import Announcements from "./pages/Announcements";
+import ManageEvents from "./pages/ManageEvents";
+import ManageAnnouncements from "./pages/ManageAnnouncements";
+import ManageRegistrations from "./pages/ManageRegistrations";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminMembers from "./pages/AdminMembers";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -88,22 +99,19 @@ function HomePage() {
     ["Home", "#home"],
     ["About", "#about"],
     ["Domains", "#domains"],
-    ["Events", "#events"],
+    ["Events", "/events"],
+    ["Announcements", "/announcements"],
     ["Team", "#team"],
   ];
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#050711] text-white">
-
-      {/* NAVBAR */}
       <header className="fixed top-0 z-50 w-full border-b border-white/10 bg-[#050711]/85 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-
           <a href="#home" className="flex items-center gap-2">
             <div className="rounded-lg bg-cyan-400/10 p-2 text-cyan-400">
               <Zap size={25} />
             </div>
-
             <span className="text-2xl font-black tracking-wider">
               TECH<span className="text-cyan-400">WIZ</span>
               <span className="text-purple-400">.</span>
@@ -129,15 +137,23 @@ function HomePage() {
             </a>
           </div>
 
-          {/* DESKTOP SIGNUP BUTTON */}
-          <a
-            href="/signup"
-            className="hidden rounded-lg bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300 md:block"
-          >
-            Join TechWiz <ArrowUpRight className="ml-1 inline" size={16} />
-          </a>
+          <div className="hidden items-center gap-3 md:flex">
+            <a
+              href="/login"
+              className="rounded-lg border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:border-cyan-400 hover:text-cyan-300"
+            >
+              Sign In
+            </a>
 
-          {/* MOBILE MENU */}
+            <a
+              href="/signup"
+              className="rounded-lg bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300"
+            >
+              Join TechWiz
+              <ArrowUpRight className="ml-1 inline" size={16} />
+            </a>
+          </div>
+
           <button
             className="text-white md:hidden"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -169,28 +185,33 @@ function HomePage() {
             </a>
 
             {/* MOBILE SIGNUP BUTTON */}
+              href="/login"
+              onClick={() => setMenuOpen(false)}
+              className="mt-5 block rounded-lg border border-cyan-400 p-3 text-center font-bold text-cyan-300"
+            >
+              Sign In
+            </a>
+
             <a
               href="/signup"
               onClick={() => setMenuOpen(false)}
-              className="mt-5 block rounded-lg bg-cyan-400 p-3 text-center font-bold text-black"
+              className="mt-3 block rounded-lg bg-cyan-400 p-3 text-center font-bold text-black"
             >
-              Join TechWiz <ArrowUpRight className="ml-1 inline" size={16} />
+              Join TechWiz
+              <ArrowUpRight className="ml-1 inline" size={16} />
             </a>
           </div>
         )}
       </header>
 
-      {/* HERO SECTION */}
       <section
         id="home"
         className="neon-grid relative flex min-h-screen items-center px-6 pb-20 pt-32"
       >
         <div className="pointer-events-none absolute -left-40 top-40 h-96 w-96 rounded-full bg-cyan-500/10 blur-[120px]" />
-
         <div className="pointer-events-none absolute -right-40 top-60 h-96 w-96 rounded-full bg-purple-600/15 blur-[120px]" />
 
         <div className="relative mx-auto grid w-full max-w-7xl items-center gap-16 lg:grid-cols-2">
-
           <div>
             <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/5 px-4 py-2 text-xs font-semibold tracking-widest text-cyan-300">
               <Sparkles size={15} />
@@ -234,13 +255,10 @@ function HomePage() {
             </div>
           </div>
 
-          {/* HERO VISUAL */}
           <div className="relative mx-auto flex aspect-square w-full max-w-lg items-center justify-center">
-
             <div className="absolute inset-8 rounded-full border border-cyan-400/20" />
             <div className="absolute inset-16 rounded-full border border-purple-400/20" />
             <div className="absolute inset-24 rounded-full border border-cyan-400/20" />
-
             <div className="absolute h-64 w-64 rounded-full bg-cyan-400/10 blur-[90px]" />
 
             <div className="relative flex h-56 w-56 items-center justify-center rounded-[40px] border border-cyan-300/40 bg-[#0D1930]/90 shadow-[0_0_70px_rgba(0,229,255,0.18)] sm:h-72 sm:w-72">
@@ -249,11 +267,9 @@ function HomePage() {
                   size={90}
                   className="mx-auto text-cyan-300 drop-shadow-[0_0_25px_rgba(0,229,255,0.8)]"
                 />
-
                 <p className="mt-5 text-3xl font-black tracking-widest">
                   TECHWIZ
                 </p>
-
                 <p className="mt-2 text-xs tracking-[0.4em] text-purple-300">
                   BE INNOVATIVE
                 </p>
@@ -269,12 +285,10 @@ function HomePage() {
               <Code2 className="text-cyan-400" size={30} />
               <p className="mt-2 text-xs text-gray-300">DEVELOP</p>
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* ABOUT SECTION */}
       <section
         id="about"
         className="border-y border-white/5 bg-[#090D1A] px-6 py-24"
@@ -283,11 +297,9 @@ function HomePage() {
           <p className="text-sm font-bold tracking-[0.3em] text-cyan-400">
             WHO WE ARE
           </p>
-
           <h2 className="mt-5 text-4xl font-black sm:text-5xl">
             More Than Just A <span className="neon-text">Tech Club.</span>
           </h2>
-
           <p className="mx-auto mt-7 max-w-3xl text-lg leading-8 text-gray-400">
             TechWiz brings students together to explore technology,
             exchange ideas, develop practical skills and create
@@ -296,21 +308,17 @@ function HomePage() {
         </div>
       </section>
 
-      {/* DOMAINS */}
       <section id="domains" className="px-6 py-24">
         <div className="mx-auto max-w-7xl">
-
           <div className="mb-14 flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="text-sm font-bold tracking-[0.3em] text-cyan-400">
                 EXPLORE YOUR INTERESTS
               </p>
-
               <h2 className="mt-4 text-4xl font-black sm:text-5xl">
                 Technical <span className="neon-text">Domains</span>
               </h2>
             </div>
-
             <p className="max-w-sm text-gray-400">
               Discover your passion and develop skills across
               exciting areas of technology.
@@ -320,7 +328,6 @@ function HomePage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {domains.map((domain, index) => {
               const Icon = domain.icon;
-
               return (
                 <div
                   key={domain.name}
@@ -330,20 +337,14 @@ function HomePage() {
                     <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-4 text-cyan-300 transition group-hover:bg-cyan-400 group-hover:text-black">
                       <Icon size={28} />
                     </div>
-
                     <span className="text-sm text-gray-600">
                       / {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>
-
-                  <h3 className="mt-7 text-xl font-bold">
-                    {domain.name}
-                  </h3>
-
+                  <h3 className="mt-7 text-xl font-bold">{domain.name}</h3>
                   <p className="mt-3 leading-7 text-gray-400">
                     {domain.description}
                   </p>
-
                   <a
                     href="/signup"
                     className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-cyan-400"
@@ -357,7 +358,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* STATISTICS */}
       <section className="border-y border-cyan-400/10 bg-[#090D1A] px-6 py-20">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 text-center md:grid-cols-4">
           {[
@@ -367,31 +367,24 @@ function HomePage() {
             ["01", "Mission"],
           ].map(([value, label]) => (
             <div key={label}>
-              <h3 className="text-4xl font-black text-cyan-300">
-                {value}
-              </h3>
-
+              <h3 className="text-4xl font-black text-cyan-300">{value}</h3>
               <p className="mt-3 text-sm tracking-widest text-gray-400">
                 {label}
               </p>
             </div>
           ))}
         </div>
-
         <p className="mt-8 text-center text-xs text-gray-600">
           Illustrative design values. Replace with actual club statistics.
         </p>
       </section>
 
-      {/* EVENTS */}
       <section id="events" className="px-6 py-24">
         <div className="mx-auto max-w-7xl">
-
           <div className="mb-14 text-center">
             <p className="text-sm font-bold tracking-[0.3em] text-cyan-400">
               WHAT'S HAPPENING
             </p>
-
             <h2 className="mt-4 text-4xl font-black sm:text-5xl">
               Events & <span className="neon-text">Workshops</span>
             </h2>
@@ -407,18 +400,12 @@ function HomePage() {
                   <span className="rounded-full border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-xs font-bold text-purple-300">
                     {event.type}
                   </span>
-
                   <CalendarDays className="text-cyan-400" />
                 </div>
-
-                <h3 className="mt-8 text-2xl font-bold">
-                  {event.title}
-                </h3>
-
+                <h3 className="mt-8 text-2xl font-bold">{event.title}</h3>
                 <p className="mt-3 leading-7 text-gray-400">
                   {event.description}
                 </p>
-
                 <p className="mt-6 text-sm font-semibold text-cyan-300">
                   {event.date}
                 </p>
@@ -428,20 +415,16 @@ function HomePage() {
         </div>
       </section>
 
-      {/* TEAM */}
       <section id="team" className="bg-[#090D1A] px-6 py-20">
         <div className="mx-auto max-w-4xl text-center">
           <Users className="mx-auto text-purple-400" size={42} />
-
           <h2 className="mt-6 text-4xl font-black">
             Meet The <span className="neon-text">Community</span>
           </h2>
-
           <p className="mx-auto mt-5 max-w-xl leading-8 text-gray-400">
             Meet passionate students, domain leads and innovators
             who make TechWiz a place to learn and grow together.
           </p>
-
           <a
             href="/members"
             className="mt-8 inline-flex items-center gap-2 font-bold text-cyan-400"
@@ -451,18 +434,13 @@ function HomePage() {
         </div>
       </section>
 
-      {/* JOIN SECTION */}
       <section id="join" className="px-6 py-24">
         <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-cyan-400/30 bg-[#0D1930] px-7 py-16 text-center shadow-[0_0_60px_rgba(0,229,255,0.08)] sm:px-16">
-
           <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-purple-500/20 blur-[90px]" />
-
           <Trophy className="relative mx-auto text-cyan-300" size={45} />
-
           <h2 className="relative mt-7 text-4xl font-black sm:text-6xl">
             Your Ideas. Your <span className="neon-text">Future.</span>
           </h2>
-
           <p className="relative mx-auto mt-6 max-w-xl leading-8 text-gray-400">
             Learn, connect, collaborate and become part of
             something innovative. Your TechWiz journey starts here.
@@ -477,15 +455,12 @@ function HomePage() {
         </div>
       </section>
 
-      {/* FOOTER */}
       <footer className="border-t border-white/10 bg-[#03050B] px-6 py-12">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-8 md:flex-row">
-
           <div>
             <h2 className="text-2xl font-black">
               TECH<span className="text-cyan-400">WIZ</span>.
             </h2>
-
             <p className="mt-2 text-sm text-gray-500">
               Innovate. Create. Inspire.
             </p>
@@ -495,15 +470,12 @@ function HomePage() {
             <a href="#home" className="transition hover:text-cyan-400">
               Home
             </a>
-
             <a href="https://github.com" className="transition hover:text-cyan-400">
               GitHub
             </a>
-
             <a href="https://instagram.com" className="transition hover:text-cyan-400">
               Instagram
             </a>
-
             <a href="https://linkedin.com" className="transition hover:text-cyan-400">
               LinkedIn
             </a>
@@ -514,7 +486,6 @@ function HomePage() {
           </p>
         </div>
       </footer>
-
     </main>
   );
 }
@@ -533,6 +504,15 @@ function App() {
 
       {/* MEMBER 4 - COMMUNITY */}
       <Route path="/members" element={<Members />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/admin/members" element={<AdminMembers />} />
+
+      <Route path="/events" element={<Events />} />
+      <Route path="/events/:id" element={<EventDetails />} />
+      <Route path="/announcements" element={<Announcements />} />
+      <Route path="/manage-events" element={<ManageEvents />} />
+      <Route path="/manage-announcements" element={<ManageAnnouncements />} />
+      <Route path="/manage-registrations" element={<ManageRegistrations />} />
     </Routes>
   );
 }

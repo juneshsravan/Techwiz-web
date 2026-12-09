@@ -18,25 +18,83 @@ export default function Login() {
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      // Authenticate with Supabase
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-    setLoading(false);
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
 
-    if (error) {
-      setError(error.message);
-      return;
+      const user = authData.user;
+
+      if (!user) {
+        setError("Unable to retrieve your account. Please try again.");
+        return;
+      }
+
+      // Fetch the user's profile and role
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("full_name, role, membership_status")
+        .eq("id", user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        setError(
+          "Your profile could not be found. Please contact the TechWiz administrator."
+        );
+        return;
+      }
+
+      const role = (profile.role || "member").toLowerCase();
+      const membershipStatus = (
+        profile.membership_status || "pending"
+      ).toLowerCase();
+
+      // Admin accounts go directly to the Admin Portal
+      if (role === "admin") {
+        navigate("/admin", { replace: true });
+        return;
+      }
+
+      // Lead accounts go to Lead Portal
+      if (role === "lead") {
+        if (membershipStatus !== "approved") {
+          setError(
+            "Your membership is awaiting approval. Please contact the administrator."
+          );
+          return;
+        }
+
+        navigate("/lead", { replace: true });
+        return;
+      }
+
+      // Regular members
+      if (membershipStatus !== "approved") {
+        navigate("/dashboard", { replace: true });
+        return;
+      }
+
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      console.error("Login error:", err);
+      setError("Unexpected error occurred. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    navigate("/dashboard");
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#050711] px-5 py-12 text-white">
       <div className="w-full max-w-md rounded-2xl border border-cyan-400/20 bg-[#0D1323] p-8 shadow-[0_0_45px_rgba(0,229,255,0.08)]">
-
         <Link to="/" className="mb-8 flex items-center justify-center gap-2">
           <Zap className="text-cyan-400" size={30} />
           <span className="text-3xl font-black">
@@ -53,11 +111,11 @@ export default function Login() {
         </p>
 
         <form onSubmit={handleLogin} className="mt-8 space-y-5">
-
           <div>
             <label className="mb-2 block text-sm text-gray-300">
               Email Address
             </label>
+
             <input
               required
               type="email"
@@ -95,7 +153,10 @@ export default function Login() {
           </div>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+            <p
+              role="alert"
+              className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400"
+            >
               {error}
             </p>
           )}
@@ -115,7 +176,10 @@ export default function Login() {
           </Link>
         </p>
 
-        <Link to="/" className="mt-5 block text-center text-sm text-gray-500 hover:text-cyan-400">
+        <Link
+          to="/"
+          className="mt-5 block text-center text-sm text-gray-500 hover:text-cyan-400"
+        >
           ← Back to Home
         </Link>
       </div>
