@@ -1,3 +1,10 @@
+import SkillsDiscovery from "./pages/SkillsDiscovery";
+import TeamFinder from "./pages/TeamFinder";
+import Projects from "./pages/Projects";
+import { useState } from "react";
+import { Routes, Route } from "react-router-dom";
+
+import EditProfile from "./pages/EditProfile";
 
 import EditProfile from "./pages/EditProfile";
 import { Routes, Route } from "react-router-dom";
@@ -12,7 +19,7 @@ import AdminMembers from "./pages/AdminMembers";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-import { useState } from "react";
+import Members from "./pages/Members";
 
 import {
   ArrowUpRight,
@@ -121,6 +128,13 @@ function HomePage() {
                 {name}
               </a>
             ))}
+
+            <a
+              href="/members"
+              className="text-sm text-gray-300 transition hover:text-cyan-400"
+            >
+              Members
+            </a>
           </div>
 
           <div className="hidden items-center gap-3 md:flex">
@@ -163,6 +177,14 @@ function HomePage() {
             ))}
 
             <a
+              href="/members"
+              onClick={() => setMenuOpen(false)}
+              className="block border-b border-white/10 py-4 text-gray-300"
+            >
+              Members
+            </a>
+
+            {/* MOBILE SIGNUP BUTTON */}
               href="/login"
               onClick={() => setMenuOpen(false)}
               className="mt-5 block rounded-lg border border-cyan-400 p-3 text-center font-bold text-cyan-300"
@@ -404,10 +426,10 @@ function HomePage() {
             who make TechWiz a place to learn and grow together.
           </p>
           <a
-            href="/signup"
+            href="/members"
             className="mt-8 inline-flex items-center gap-2 font-bold text-cyan-400"
           >
-            Become part of our team <ArrowUpRight size={18} />
+            Explore our members <ArrowUpRight size={18} />
           </a>
         </div>
       </section>
@@ -423,6 +445,7 @@ function HomePage() {
             Learn, connect, collaborate and become part of
             something innovative. Your TechWiz journey starts here.
           </p>
+
           <a
             href="/signup"
             className="relative mt-9 inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-8 py-4 font-bold text-black transition hover:bg-cyan-300"
@@ -470,12 +493,17 @@ function HomePage() {
 function App() {
   return (
     <Routes>
+      <Route path="/skills" element={<SkillsDiscovery />} />
+      <Route path="/team-finder" element={<TeamFinder />} />
       <Route path="/" element={<HomePage />} />
+      <Route path="/projects" element={<Projects />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/edit-profile" element={<EditProfile />} />
 
+      {/* MEMBER 4 - COMMUNITY */}
+      <Route path="/members" element={<Members />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/admin/members" element={<AdminMembers />} />
 
