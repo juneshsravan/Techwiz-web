@@ -5,9 +5,6 @@ import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
 
 import EditProfile from "./pages/EditProfile";
-
-import EditProfile from "./pages/EditProfile";
-import { Routes, Route } from "react-router-dom";
 import Events from "./pages/Events";
 import EventDetails from "./pages/EventDetails";
 import Announcements from "./pages/Announcements";
@@ -189,7 +186,8 @@ function HomePage() {
               Members
             </a>
 
-            {/* MOBILE SIGNUP BUTTON */}
+            {/* MOBILE SIGN IN BUTTON */}
+            <a
               href="/login"
               onClick={() => setMenuOpen(false)}
               className="mt-5 block rounded-lg border border-cyan-400 p-3 text-center font-bold text-cyan-300"
