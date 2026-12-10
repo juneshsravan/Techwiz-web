@@ -8,6 +8,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 html {
@@ -34,24 +36,11 @@ body {
 }
 
 /* =================================
-   SCROLLBAR
+   HIDE SCROLLBARS
 ================================= */
 
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #050711;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #164e63;
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #22d3ee;
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* =================================
@@ -81,8 +70,15 @@ a {
 .neon-grid {
   background-color: #050711;
   background-image:
-    linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+    linear-gradient(
+      rgba(34, 211, 238, 0.035) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(34, 211, 238, 0.035) 1px,
+      transparent 1px
+    );
   background-size: 45px 45px;
 }
 

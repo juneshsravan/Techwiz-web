@@ -5,9 +5,6 @@ import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
 
 import EditProfile from "./pages/EditProfile";
-
-import EditProfile from "./pages/EditProfile";
-import { Routes, Route } from "react-router-dom";
 import Events from "./pages/Events";
 import EventDetails from "./pages/EventDetails";
 import Announcements from "./pages/Announcements";
@@ -16,6 +13,11 @@ import ManageAnnouncements from "./pages/ManageAnnouncements";
 import ManageRegistrations from "./pages/ManageRegistrations";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminMembers from "./pages/AdminMembers";
+import AdminDomains from "./pages/AdminDomains.jsx";
+import AdminProjects from "./pages/AdminProjects";
+import AdminCertificates from "./pages/AdminCertificates";
+import AdminResources from "./pages/AdminResources";
+import AdminActivityLogs from "./pages/AdminActivityLogs";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
@@ -184,7 +186,8 @@ function HomePage() {
               Members
             </a>
 
-            {/* MOBILE SIGNUP BUTTON */}
+            {/* MOBILE SIGN IN BUTTON */}
+            <a
               href="/login"
               onClick={() => setMenuOpen(false)}
               className="mt-5 block rounded-lg border border-cyan-400 p-3 text-center font-bold text-cyan-300"
@@ -513,6 +516,11 @@ function App() {
       <Route path="/manage-events" element={<ManageEvents />} />
       <Route path="/manage-announcements" element={<ManageAnnouncements />} />
       <Route path="/manage-registrations" element={<ManageRegistrations />} />
+      <Route path="/manage-domains" element={<AdminDomains />} />
+      <Route path="/manage-projects" element={<AdminProjects />}/>
+      <Route path="/admin-certificates"element={<AdminCertificates />}/>
+      <Route path="/admin/resources"element={<AdminResources />}/>
+      <Route path="/admin/activity-logs"element={<AdminActivityLogs />}/>
     </Routes>
   );
 }

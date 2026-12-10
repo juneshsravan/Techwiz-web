@@ -11,6 +11,7 @@ import {
   Clock,
   RefreshCw,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 
 export default function AdminMembers() {
@@ -24,6 +25,14 @@ export default function AdminMembers() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  function memberName(member) {
+    return (
+      member.full_name ||
+      member.email ||
+      "Unnamed Member"
+    );
+  }
+
   async function verifyAdmin() {
     const {
       data: { user },
@@ -35,14 +44,22 @@ export default function AdminMembers() {
       return false;
     }
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
+    const { data: profile, error: profileError } =
+      await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
 
-    if (profileError || profile?.role !== "admin") {
-      setError("Only administrators can access member management.");
+    if (profileError) {
+      setError(profileError.message);
+      return false;
+    }
+
+    if (profile?.role !== "admin") {
+      setError(
+        "Only administrators can access member management."
+      );
       return false;
     }
 
@@ -57,7 +74,10 @@ export default function AdminMembers() {
     try {
       const allowed = await verifyAdmin();
 
-      if (!allowed) return;
+      if (!allowed) {
+        setMembers([]);
+        return false;
+      }
 
       const { data, error: fetchError } = await supabase
         .from("profiles")
@@ -69,12 +89,15 @@ export default function AdminMembers() {
       if (fetchError) throw fetchError;
 
       setMembers(data || []);
+      return true;
     } catch (err) {
       console.error("Member loading error:", err);
+
       setError(
-        err.message ||
-          "Could not load members. Check your Supabase RLS policies."
+        err.message || "Could not load members."
       );
+
+      return false;
     } finally {
       setLoading(false);
     }
@@ -84,7 +107,20 @@ export default function AdminMembers() {
     loadMembers();
   }, []);
 
-  async function updateMember(member, updates, successMessage) {
+  // UPDATE MEMBER ROLE OR MEMBERSHIP
+
+  async function updateMember(
+    member,
+    updates,
+    successMessage
+  ) {
+    if (processingId !== null) return;
+
+    if (member.role === "admin") {
+      setError("Administrator accounts are protected.");
+      return;
+    }
+
     setProcessingId(member.id);
     setError("");
     setMessage("");
@@ -94,72 +130,216 @@ export default function AdminMembers() {
 
       if (!allowed) return;
 
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", member.id);
+      const { data, error: updateError } =
+        await supabase
+          .from("profiles")
+          .update(updates)
+          .eq("id", member.id)
+          .select("id, role, membership_status")
+          .single();
 
       if (updateError) throw updateError;
 
+      if (!data) {
+        throw new Error(
+          "No member record was updated."
+        );
+      }
+
+      if (
+        updates.role &&
+        data.role !== updates.role
+      ) {
+        throw new Error(
+          "The database did not save the requested role."
+        );
+      }
+
+      if (
+        updates.membership_status &&
+        data.membership_status !==
+          updates.membership_status
+      ) {
+        throw new Error(
+          "The database did not save the membership status."
+        );
+      }
+
+      setMembers((previous) =>
+        previous.map((item) =>
+          item.id === member.id
+            ? { ...item, ...data }
+            : item
+        )
+      );
+
       setMessage(successMessage);
-      await loadMembers();
     } catch (err) {
       console.error("Member update error:", err);
+
       setError(
-        err.message ||
-          "Unable to update member. Check your RLS policies."
+        [
+          err.message || "Unable to update member.",
+          err.details,
+          err.hint,
+          err.code ? `Error code: ${err.code}` : "",
+        ]
+          .filter(Boolean)
+          .join(" | ")
       );
     } finally {
       setProcessingId(null);
     }
   }
 
+  // APPROVE MEMBER
+
   function approveMember(member) {
     updateMember(
       member,
       { membership_status: "approved" },
-      `${member.full_name} has been approved.`
+      `${memberName(member)} has been approved.`
     );
   }
 
+  // ASSIGN LEAD
+
   function promoteToLead(member) {
     if (
-      !window.confirm(
-        `Assign ${member.full_name} the Lead role?`
-      )
+      member.role !== "member" ||
+      member.membership_status !== "approved"
     ) {
       return;
     }
+
+    const confirmed = window.confirm(
+      `Assign ${memberName(member)} the Lead role?`
+    );
+
+    if (!confirmed) return;
 
     updateMember(
       member,
       { role: "lead" },
-      `${member.full_name} is now a Lead.`
+      `${memberName(member)} is now a Lead.`
     );
   }
 
+  // REMOVE LEAD ROLE
+
   function removeLeadRole(member) {
-    if (
-      !window.confirm(
-        `Remove the Lead role from ${member.full_name}?`
-      )
-    ) {
-      return;
-    }
+    if (member.role !== "lead") return;
+
+    const confirmed = window.confirm(
+      `Remove the Lead role from ${memberName(member)}?`
+    );
+
+    if (!confirmed) return;
 
     updateMember(
       member,
       { role: "member" },
-      `${member.full_name} is now a Member.`
+      `${memberName(member)} is now a Member.`
     );
   }
 
+  // PERMANENTLY REMOVE MEMBER
+
+  async function deleteMember(member) {
+    if (processingId !== null) return;
+
+    if (!["member", "lead"].includes(member.role)) {
+      setError("This account cannot be removed.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Permanently remove ${memberName(member)}?\n\n` +
+        "Their login account, profile, member details " +
+        "and event registrations will be deleted.\n\n" +
+        "Existing events and announcements will be preserved.\n\n" +
+        "This action cannot be undone."
+    );
+
+    if (!confirmed) return;
+
+    setProcessingId(member.id);
+    setError("");
+    setMessage("");
+
+    try {
+      const allowed = await verifyAdmin();
+
+      if (!allowed) return;
+
+      const { data, error: deleteError } =
+        await supabase.functions.invoke(
+          "delete-member",
+          {
+            body: {
+              memberId: member.id,
+            },
+          }
+        );
+
+      if (deleteError) {
+        let errorMessage = deleteError.message;
+
+        if (deleteError.context) {
+          try {
+            const response =
+              await deleteError.context.json();
+
+            errorMessage =
+              response.error ||
+              response.message ||
+              errorMessage;
+          } catch {
+            // Use the original error message.
+          }
+        }
+
+        throw new Error(errorMessage);
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error || "Member removal failed."
+        );
+      }
+
+      setMembers((previous) =>
+        previous.filter(
+          (item) => item.id !== member.id
+        )
+      );
+
+      setMessage(
+        `${memberName(member)} has been permanently removed.`
+      );
+    } catch (err) {
+      console.error("Member deletion error:", err);
+
+      setError(
+        err.message || "Unable to remove member."
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  }
+
+  // SEARCH AND FILTER
+
   const filteredMembers = members.filter((member) => {
-    const query = search.toLowerCase();
+    const query = search.trim().toLowerCase();
 
     const matchesSearch =
-      (member.full_name || "").toLowerCase().includes(query) ||
-      (member.email || "").toLowerCase().includes(query);
+      (member.full_name || "")
+        .toLowerCase()
+        .includes(query) ||
+      (member.email || "")
+        .toLowerCase()
+        .includes(query);
 
     const matchesFilter =
       filter === "all" ||
@@ -167,23 +347,34 @@ export default function AdminMembers() {
         member.membership_status === "pending") ||
       (filter === "approved" &&
         member.membership_status === "approved") ||
-      (filter === "leads" && member.role === "lead") ||
-      (filter === "admins" && member.role === "admin");
+      (filter === "leads" &&
+        member.role === "lead") ||
+      (filter === "admins" &&
+        member.role === "admin");
 
     return matchesSearch && matchesFilter;
   });
 
   const pendingCount = members.filter(
-    (member) => member.membership_status === "pending"
+    (member) =>
+      member.membership_status === "pending"
   ).length;
 
   const leadCount = members.filter(
     (member) => member.role === "lead"
   ).length;
 
+  const approvedCount = members.filter(
+    (member) =>
+      member.membership_status === "approved"
+  ).length;
+
   return (
     <div className="min-h-screen bg-[#050711] px-5 py-8 text-white md:px-10">
       <div className="mx-auto max-w-7xl">
+
+        {/* BACK BUTTON */}
+
         <button
           onClick={() => navigate("/admin")}
           className="mb-8 flex items-center gap-2 text-gray-400 hover:text-cyan-300"
@@ -191,6 +382,8 @@ export default function AdminMembers() {
           <ArrowLeft size={18} />
           Back to Admin Dashboard
         </button>
+
+        {/* HEADER */}
 
         <header className="flex flex-wrap items-center justify-between gap-5">
           <div>
@@ -203,24 +396,41 @@ export default function AdminMembers() {
             </h1>
 
             <p className="mt-3 text-gray-400">
-              Review applications and manage club roles.
+              Review applications, manage club roles
+              and remove member accounts.
             </p>
           </div>
 
           <button
             onClick={loadMembers}
-            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 hover:border-cyan-400/40"
+            disabled={
+              loading || processingId !== null
+            }
+            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 hover:border-cyan-400/40 disabled:opacity-50"
           >
-            <RefreshCw size={17} />
+            <RefreshCw
+              size={17}
+              className={
+                loading ? "animate-spin" : ""
+              }
+            />
             Refresh
           </button>
         </header>
 
-        <section className="mt-8 grid gap-4 sm:grid-cols-3">
+        {/* STATISTICS */}
+
+        <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             title="Total Profiles"
             value={members.length}
             icon={<Users />}
+          />
+
+          <StatCard
+            title="Approved Members"
+            value={approvedCount}
+            icon={<ShieldCheck />}
           />
 
           <StatCard
@@ -236,20 +446,35 @@ export default function AdminMembers() {
           />
         </section>
 
+        {/* ERROR MESSAGE */}
+
         {error && (
-          <div className="mt-6 flex gap-3 rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-red-300">
+          <div
+            role="alert"
+            className="mt-6 flex gap-3 rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-red-300"
+          >
             <AlertCircle className="shrink-0" />
             <p>{error}</p>
           </div>
         )}
 
+        {/* SUCCESS MESSAGE */}
+
         {message && (
-          <div className="mt-6 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-emerald-300">
+          <div
+            role="status"
+            className="mt-6 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-emerald-300"
+          >
             {message}
           </div>
         )}
 
+        {/* MEMBER MANAGEMENT TABLE */}
+
         <section className="mt-8 rounded-2xl border border-white/10 bg-[#0D1323] p-5 md:p-7">
+
+          {/* SEARCH AND FILTER */}
+
           <div className="grid gap-4 md:grid-cols-[1fr_220px]">
             <div className="relative">
               <Search
@@ -259,7 +484,9 @@ export default function AdminMembers() {
 
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) =>
+                  setSearch(e.target.value)
+                }
                 placeholder="Search by member name or email..."
                 className="w-full rounded-xl border border-white/10 bg-[#080D1B] py-3 pl-12 pr-4 outline-none focus:border-cyan-400"
               />
@@ -267,14 +494,30 @@ export default function AdminMembers() {
 
             <select
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) =>
+                setFilter(e.target.value)
+              }
               className="rounded-xl border border-white/10 bg-[#080D1B] px-4 py-3 outline-none focus:border-cyan-400"
             >
-              <option value="all">All Profiles</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="leads">Leads</option>
-              <option value="admins">Admins</option>
+              <option value="all">
+                All Profiles
+              </option>
+
+              <option value="pending">
+                Pending
+              </option>
+
+              <option value="approved">
+                Approved
+              </option>
+
+              <option value="leads">
+                Leads
+              </option>
+
+              <option value="admins">
+                Admins
+              </option>
             </select>
           </div>
 
@@ -289,13 +532,24 @@ export default function AdminMembers() {
                 No matching members found.
               </div>
             ) : (
-              <table className="w-full min-w-[850px] text-left">
+              <table className="w-full min-w-[950px] text-left">
                 <thead>
                   <tr className="border-b border-white/10 text-sm text-gray-500">
-                    <th className="px-4 py-4">Member</th>
-                    <th className="px-4 py-4">Role</th>
-                    <th className="px-4 py-4">Membership</th>
-                    <th className="px-4 py-4">Actions</th>
+                    <th className="px-4 py-4">
+                      Member
+                    </th>
+
+                    <th className="px-4 py-4">
+                      Role
+                    </th>
+
+                    <th className="px-4 py-4">
+                      Membership
+                    </th>
+
+                    <th className="px-4 py-4">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
 
@@ -303,17 +557,23 @@ export default function AdminMembers() {
                   {filteredMembers.map((member) => (
                     <tr
                       key={member.id}
-                      className="border-b border-white/5 last:border-0"
+                      className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]"
                     >
+                      {/* MEMBER INFORMATION */}
+
                       <td className="px-4 py-5">
                         <p className="font-semibold">
-                          {member.full_name || "Unnamed Member"}
+                          {memberName(member)}
                         </p>
 
-                        <p className="mt-1 text-sm text-gray-500">
-                          {member.email}
-                        </p>
+                        {member.full_name && (
+                          <p className="mt-1 text-sm text-gray-500">
+                            {member.email}
+                          </p>
+                        )}
                       </td>
+
+                      {/* ROLE */}
 
                       <td className="px-4 py-5">
                         <span
@@ -329,10 +589,13 @@ export default function AdminMembers() {
                         </span>
                       </td>
 
+                      {/* MEMBERSHIP STATUS */}
+
                       <td className="px-4 py-5">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-bold ${
-                            member.membership_status === "approved"
+                            member.membership_status ===
+                            "approved"
                               ? "bg-emerald-400/10 text-emerald-300"
                               : "bg-yellow-400/10 text-yellow-300"
                           }`}
@@ -341,43 +604,98 @@ export default function AdminMembers() {
                         </span>
                       </td>
 
+                      {/* ACTION BUTTONS */}
+
                       <td className="px-4 py-5">
-                        <div className="flex flex-wrap gap-2">
-                          {member.membership_status === "pending" && (
-                            <button
-                              disabled={processingId === member.id}
-                              onClick={() => approveMember(member)}
-                              className="rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"
-                            >
-                              Approve
-                            </button>
-                          )}
+                        <div className="flex flex-wrap items-center gap-2">
+
+                          {/* APPROVE */}
+
+                          {member.role !== "admin" &&
+                            member.membership_status ===
+                              "pending" && (
+                              <button
+                                disabled={
+                                  processingId !== null
+                                }
+                                onClick={() =>
+                                  approveMember(member)
+                                }
+                                className="rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-black hover:bg-emerald-300 disabled:opacity-50"
+                              >
+                                Approve
+                              </button>
+                            )}
+
+                          {/* ASSIGN LEAD */}
 
                           {member.role === "member" &&
-                            member.membership_status === "approved" && (
+                            member.membership_status ===
+                              "approved" && (
                               <button
-                                disabled={processingId === member.id}
-                                onClick={() => promoteToLead(member)}
-                                className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black disabled:opacity-50"
+                                disabled={
+                                  processingId !== null
+                                }
+                                onClick={() =>
+                                  promoteToLead(member)
+                                }
+                                className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black hover:bg-cyan-300 disabled:opacity-50"
                               >
                                 Assign Lead
                               </button>
                             )}
 
+                          {/* REMOVE LEAD */}
+
                           {member.role === "lead" && (
                             <button
-                              disabled={processingId === member.id}
-                              onClick={() => removeLeadRole(member)}
-                              className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs text-orange-300 disabled:opacity-50"
+                              disabled={
+                                processingId !== null
+                              }
+                              onClick={() =>
+                                removeLeadRole(member)
+                              }
+                              className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold text-orange-300 hover:bg-orange-400/10 disabled:opacity-50"
                             >
                               Remove Lead
                             </button>
                           )}
 
+                          {/* REMOVE MEMBER */}
+
+                          {["member", "lead"].includes(
+                            member.role
+                          ) && (
+                            <button
+                              disabled={
+                                processingId !== null
+                              }
+                              onClick={() =>
+                                deleteMember(member)
+                              }
+                              className="flex items-center gap-2 rounded-lg border border-red-400/40 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-400/20 disabled:opacity-50"
+                            >
+                              <Trash2 size={14} />
+                              Remove Member
+                            </button>
+                          )}
+
+                          {/* PROTECT ADMIN */}
+
                           {member.role === "admin" && (
                             <span className="flex items-center gap-1 text-xs text-purple-300">
                               <ShieldCheck size={15} />
                               Administrator
+                            </span>
+                          )}
+
+                          {processingId === member.id && (
+                            <span className="flex items-center gap-1 text-xs text-cyan-300">
+                              <RefreshCw
+                                size={14}
+                                className="animate-spin"
+                              />
+                              Processing...
                             </span>
                           )}
                         </div>
@@ -390,25 +708,60 @@ export default function AdminMembers() {
           </div>
 
           <p className="mt-5 text-xs leading-6 text-gray-500">
-            Showing {filteredMembers.length} of {members.length} profiles.
-            Role changes are protected by Supabase policies and the
-            database trigger.
+            Showing {filteredMembers.length} of{" "}
+            {members.length} profiles. Member
+            management requires administrator
+            permissions.
           </p>
         </section>
+
+        {/* SECURITY INFORMATION */}
+
+        <section className="mt-6 rounded-2xl border border-cyan-400/10 bg-cyan-400/5 p-5">
+          <div className="flex items-start gap-3">
+            <ShieldCheck
+              className="shrink-0 text-cyan-300"
+              size={24}
+            />
+
+            <div>
+              <h3 className="font-bold text-cyan-300">
+                Secure Member Management
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                Administrator accounts are protected.
+                Removing a member permanently deletes
+                their authentication account and
+                associated membership information.
+                Existing events and announcements
+                are preserved.
+              </p>
+            </div>
+          </div>
+        </section>
+
       </div>
     </div>
   );
 }
 
+// STATISTICS CARD
+
 function StatCard({ title, value, icon }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0D1323] p-6">
+    <div className="rounded-2xl border border-white/10 bg-[#0D1323] p-6 transition hover:border-cyan-400/30">
       <div className="flex items-center justify-between text-cyan-300">
         {icon}
-        <span className="text-sm text-gray-500">{title}</span>
+
+        <span className="text-sm text-gray-500">
+          {title}
+        </span>
       </div>
 
-      <p className="mt-5 text-4xl font-black">{value}</p>
+      <p className="mt-5 text-4xl font-black">
+        {value}
+      </p>
     </div>
   );
 }
