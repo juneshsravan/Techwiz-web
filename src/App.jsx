@@ -1,3 +1,4 @@
+
 import SkillsDiscovery from "./pages/SkillsDiscovery";
 import TeamFinder from "./pages/TeamFinder";
 import Projects from "./pages/Projects";
@@ -12,6 +13,10 @@ import ManageEvents from "./pages/ManageEvents";
 import ManageAnnouncements from "./pages/ManageAnnouncements";
 import ManageRegistrations from "./pages/ManageRegistrations";
 import AdminDashboard from "./pages/AdminDashboard";
+
+// Lead Dashboard
+import LeadDashboard from "./pages/leaddashboard.jsx";
+
 import AdminMembers from "./pages/AdminMembers";
 import AdminDomains from "./pages/AdminDomains.jsx";
 import AdminProjects from "./pages/AdminProjects";
@@ -186,7 +191,6 @@ function HomePage() {
               Members
             </a>
 
-            {/* MOBILE SIGN IN BUTTON */}
             <a
               href="/login"
               onClick={() => setMenuOpen(false)}
@@ -331,6 +335,7 @@ function HomePage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {domains.map((domain, index) => {
               const Icon = domain.icon;
+
               return (
                 <div
                   key={domain.name}
@@ -344,10 +349,15 @@ function HomePage() {
                       / {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>
-                  <h3 className="mt-7 text-xl font-bold">{domain.name}</h3>
+
+                  <h3 className="mt-7 text-xl font-bold">
+                    {domain.name}
+                  </h3>
+
                   <p className="mt-3 leading-7 text-gray-400">
                     {domain.description}
                   </p>
+
                   <a
                     href="/signup"
                     className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-cyan-400"
@@ -370,13 +380,16 @@ function HomePage() {
             ["01", "Mission"],
           ].map(([value, label]) => (
             <div key={label}>
-              <h3 className="text-4xl font-black text-cyan-300">{value}</h3>
+              <h3 className="text-4xl font-black text-cyan-300">
+                {value}
+              </h3>
               <p className="mt-3 text-sm tracking-widest text-gray-400">
                 {label}
               </p>
             </div>
           ))}
         </div>
+
         <p className="mt-8 text-center text-xs text-gray-600">
           Illustrative design values. Replace with actual club statistics.
         </p>
@@ -405,10 +418,15 @@ function HomePage() {
                   </span>
                   <CalendarDays className="text-cyan-400" />
                 </div>
-                <h3 className="mt-8 text-2xl font-bold">{event.title}</h3>
+
+                <h3 className="mt-8 text-2xl font-bold">
+                  {event.title}
+                </h3>
+
                 <p className="mt-3 leading-7 text-gray-400">
                   {event.description}
                 </p>
+
                 <p className="mt-6 text-sm font-semibold text-cyan-300">
                   {event.date}
                 </p>
@@ -421,13 +439,16 @@ function HomePage() {
       <section id="team" className="bg-[#090D1A] px-6 py-20">
         <div className="mx-auto max-w-4xl text-center">
           <Users className="mx-auto text-purple-400" size={42} />
+
           <h2 className="mt-6 text-4xl font-black">
             Meet The <span className="neon-text">Community</span>
           </h2>
+
           <p className="mx-auto mt-5 max-w-xl leading-8 text-gray-400">
             Meet passionate students, domain leads and innovators
             who make TechWiz a place to learn and grow together.
           </p>
+
           <a
             href="/members"
             className="mt-8 inline-flex items-center gap-2 font-bold text-cyan-400"
@@ -440,10 +461,13 @@ function HomePage() {
       <section id="join" className="px-6 py-24">
         <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-cyan-400/30 bg-[#0D1930] px-7 py-16 text-center shadow-[0_0_60px_rgba(0,229,255,0.08)] sm:px-16">
           <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-purple-500/20 blur-[90px]" />
+
           <Trophy className="relative mx-auto text-cyan-300" size={45} />
+
           <h2 className="relative mt-7 text-4xl font-black sm:text-6xl">
             Your Ideas. Your <span className="neon-text">Future.</span>
           </h2>
+
           <p className="relative mx-auto mt-6 max-w-xl leading-8 text-gray-400">
             Learn, connect, collaborate and become part of
             something innovative. Your TechWiz journey starts here.
@@ -496,31 +520,40 @@ function HomePage() {
 function App() {
   return (
     <Routes>
+      <Route path="/" element={<HomePage />} />
+
+      {/* Public pages */}
       <Route path="/skills" element={<SkillsDiscovery />} />
       <Route path="/team-finder" element={<TeamFinder />} />
-      <Route path="/" element={<HomePage />} />
       <Route path="/projects" element={<Projects />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/edit-profile" element={<EditProfile />} />
-
-      {/* MEMBER 4 - COMMUNITY */}
       <Route path="/members" element={<Members />} />
+
+      {/* Admin pages */}
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/admin/members" element={<AdminMembers />} />
+      <Route path="/manage-domains" element={<AdminDomains />} />
+      <Route path="/manage-projects" element={<AdminProjects />} />
+      <Route path="/admin-certificates" element={<AdminCertificates />} />
+      <Route path="/admin/resources" element={<AdminResources />} />
+      <Route path="/admin/activity-logs" element={<AdminActivityLogs />} />
 
+      {/* Lead Dashboard */}
+      <Route
+        path="/lead-dashboard"
+        element={<LeadDashboard />}
+      />
+
+      {/* Events and announcements */}
       <Route path="/events" element={<Events />} />
       <Route path="/events/:id" element={<EventDetails />} />
       <Route path="/announcements" element={<Announcements />} />
       <Route path="/manage-events" element={<ManageEvents />} />
       <Route path="/manage-announcements" element={<ManageAnnouncements />} />
       <Route path="/manage-registrations" element={<ManageRegistrations />} />
-      <Route path="/manage-domains" element={<AdminDomains />} />
-      <Route path="/manage-projects" element={<AdminProjects />}/>
-      <Route path="/admin-certificates"element={<AdminCertificates />}/>
-      <Route path="/admin/resources"element={<AdminResources />}/>
-      <Route path="/admin/activity-logs"element={<AdminActivityLogs />}/>
     </Routes>
   );
 }
