@@ -1,3 +1,4 @@
+import { memberRoutes } from './member/memberRoutes';
 import SkillsDiscovery from "./pages/SkillsDiscovery";
 import TeamFinder from "./pages/TeamFinder";
 import Projects from "./pages/Projects";
@@ -20,7 +21,6 @@ import AdminResources from "./pages/AdminResources";
 import AdminActivityLogs from "./pages/AdminActivityLogs";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import Dashboard from "./pages/Dashboard";
 import Members from "./pages/Members";
 
 import {
@@ -502,7 +502,7 @@ function App() {
       <Route path="/projects" element={<Projects />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
-      <Route path="/dashboard" element={<Dashboard />} />
+      {memberRoutes()}
       <Route path="/edit-profile" element={<EditProfile />} />
 
       {/* MEMBER 4 - COMMUNITY */}
