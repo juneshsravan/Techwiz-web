@@ -1,0 +1,175 @@
+
+/* TECHWIZ LEAD DASHBOARD
+   Modern Dark Navy + Multi-Color Accents */
+
+.lead-dashboard-theme {
+  --bg: #171A21;
+  --sidebar: #252B36;
+  --card: #26364A;
+  --card-inner: #202F42;
+  --border: rgba(148, 163, 184, 0.18);
+  --lavender: #A78BFA;
+  --blue: #60A5FA;
+  --teal: #2DD4BF;
+  --text: #F8FAFC;
+  --muted: #A8B4C5;
+
+  min-height: 100vh;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+
+/* Sidebar */
+.lead-dashboard-theme aside {
+  background: var(--sidebar) !important;
+  border-right: 1px solid var(--border);
+}
+
+/* Header */
+.lead-dashboard-theme header {
+  background: var(--sidebar) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+/* Main background */
+.lead-dashboard-theme main {
+  background: var(--bg) !important;
+}
+
+/* Cards and sections */
+.lead-dashboard-theme section,
+.lead-dashboard-theme .dashboard-card {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+/* Inner cards */
+.lead-dashboard-theme [class*="bg-white"],
+.lead-dashboard-theme [class*="bg-slate-50"] {
+  background: var(--card-inner) !important;
+  color: var(--text) !important;
+}
+
+/* Text */
+.lead-dashboard-theme [class*="text-slate-900"],
+.lead-dashboard-theme [class*="text-slate-800"],
+.lead-dashboard-theme [class*="text-slate-700"],
+.lead-dashboard-theme [class*="text-slate-600"] {
+  color: var(--text) !important;
+}
+
+.lead-dashboard-theme [class*="text-slate-500"],
+.lead-dashboard-theme [class*="text-slate-400"] {
+  color: var(--muted) !important;
+}
+
+/* Accent colours */
+.lead-dashboard-theme [class*="text-purple"] {
+  color: var(--lavender) !important;
+}
+
+.lead-dashboard-theme [class*="bg-purple"] {
+  background: linear-gradient(
+    135deg,
+    #8B5CF6,
+    #6366F1
+  ) !important;
+  color: white !important;
+}
+
+/* Navigation */
+.lead-dashboard-theme aside nav button {
+  color: var(--muted);
+}
+
+.lead-dashboard-theme aside nav button[class*="bg-purple"] {
+  background: linear-gradient(
+    135deg,
+    #8B5CF6,
+    #6366F1
+  ) !important;
+  color: white !important;
+}
+
+/* Buttons */
+.lead-dashboard-theme button {
+  transition: all 0.2s ease;
+}
+
+.lead-dashboard-theme button:hover {
+  filter: brightness(1.12);
+}
+
+/* Form fields */
+.lead-dashboard-theme input,
+.lead-dashboard-theme select,
+.lead-dashboard-theme textarea {
+  background: #171A21 !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px;
+}
+
+.lead-dashboard-theme input::placeholder,
+.lead-dashboard-theme textarea::placeholder {
+  color: var(--muted) !important;
+}
+
+.lead-dashboard-theme input:focus,
+.lead-dashboard-theme select:focus,
+.lead-dashboard-theme textarea:focus {
+  outline: none;
+  border-color: var(--blue) !important;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.15);
+}
+
+/* Status accents */
+.lead-dashboard-theme .status-approved {
+  color: var(--teal);
+}
+
+.lead-dashboard-theme .status-pending {
+  color: var(--blue);
+}
+
+/* Borders */
+.lead-dashboard-theme article,
+.lead-dashboard-theme section > div > div {
+  border-color: var(--border);
+}
+
+/* Scrollbar */
+.lead-dashboard-theme ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.lead-dashboard-theme ::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 10px;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  .lead-dashboard-theme aside {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+.lead-dashboard-theme {
+  background: #171A21 !important;
+}
+
+.lead-dashboard-theme aside {
+  background: #252B36 !important;
+}
+
+.lead-dashboard-theme main {
+  background: #171A21 !important;
+}
+
+.lead-dashboard-theme header {
+  background: #252B36 !important;
+}
