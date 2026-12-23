@@ -10,7 +10,6 @@ import {
   Pencil,
   ClipboardList,
   Trophy,
-  CalendarDays,
   Send,
   RefreshCw,
   Bell,
@@ -18,6 +17,7 @@ import {
   CheckCircle,
   AlertCircle,
   X,
+  Search,
 } from "lucide-react";
 
 export default function Dashboard() {
@@ -34,6 +34,10 @@ export default function Dashboard() {
   const [taskLoading, setTaskLoading] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [taskSearch, setTaskSearch] = useState("");
+
+  // Controls which dashboard page is visible
+  const [activeSection, setActiveSection] = useState("overview");
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -41,6 +45,7 @@ export default function Dashboard() {
   const [submissionForms, setSubmissionForms] = useState({});
   const [openSubmission, setOpenSubmission] = useState(null);
 
+  // LOAD DASHBOARD DATA
   const loadDashboard = useCallback(async () => {
     setError("");
 
@@ -120,7 +125,9 @@ export default function Dashboard() {
 
       supabase
         .from("notifications")
-        .select("id, type, title, message, related_task_id, is_read, created_at")
+        .select(
+          "id, type, title, message, related_task_id, is_read, created_at"
+        )
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(50),
@@ -142,7 +149,10 @@ export default function Dashboard() {
     }
 
     if (notificationsResult.error) {
-      console.error("Notifications loading error:", notificationsResult.error);
+      console.error(
+        "Notifications loading error:",
+        notificationsResult.error
+      );
       setNotifications([]);
     } else {
       setNotifications(notificationsResult.data || []);
@@ -275,7 +285,9 @@ export default function Dashboard() {
 
     if (readError) {
       console.error("Mark notification read error:", readError);
-      setError("Unable to update this notification. Please try again.");
+      setError(
+        "Unable to update this notification. Please try again."
+      );
       return;
     }
 
@@ -296,7 +308,9 @@ export default function Dashboard() {
 
     if (readError) {
       console.error("Mark all notifications read error:", readError);
-      setError("Unable to mark notifications as read. Please try again.");
+      setError(
+        "Unable to mark notifications as read. Please try again."
+      );
       return;
     }
 
@@ -352,7 +366,6 @@ export default function Dashboard() {
         "image/webp": "webp",
       }[file.type];
 
-      // Each member uploads only to their own UUID folder.
       const filePath = `${profile.id}/${Date.now()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
@@ -377,7 +390,6 @@ export default function Dashboard() {
         .eq("id", profile.id);
 
       if (profileError) {
-        // Clean up the uploaded object if saving the URL fails.
         const { error: cleanupError } = await supabase.storage
           .from("avatars")
           .remove([filePath]);
@@ -389,13 +401,11 @@ export default function Dashboard() {
         throw profileError;
       }
 
-      // Update the profile photo immediately.
       setProfile((current) => ({
         ...current,
         avatar_url: avatarUrl,
       }));
 
-      // Update the leaderboard photo immediately too.
       setLeaderboard((current) =>
         current.map((member) =>
           member.id === profile.id
@@ -404,7 +414,9 @@ export default function Dashboard() {
         )
       );
 
-      setSuccess("Your profile photo has been updated successfully!");
+      setSuccess(
+        "Your profile photo has been updated successfully!"
+      );
     } catch (err) {
       console.error("Profile photo upload error:", err);
       setError(err.message || "Unable to upload profile photo.");
@@ -457,7 +469,9 @@ export default function Dashboard() {
           throw new Error("Invalid URL");
         }
       } catch {
-        setError("Please enter a valid HTTP or HTTPS project link.");
+        setError(
+          "Please enter a valid HTTP or HTTPS project link."
+        );
         return;
       }
     }
@@ -635,6 +649,20 @@ export default function Dashboard() {
     (task) => task.status === "approved"
   ).length;
 
+  const rejectedTasks = tasks.filter(
+    (task) => task.status === "rejected"
+  ).length;
+
+  const filteredTasks = tasks.filter((task) => {
+    const query = taskSearch.toLowerCase();
+
+    return (
+      task.title?.toLowerCase().includes(query) ||
+      task.description?.toLowerCase().includes(query) ||
+      task.domains?.name?.toLowerCase().includes(query)
+    );
+  });
+
   const statusStyle = {
     pending: "bg-yellow-400/10 text-yellow-300",
     submitted: "bg-blue-400/10 text-blue-300",
@@ -644,15 +672,20 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050711] text-cyan-400">
-        Loading TechWiz dashboard...
+      <div className="flex min-h-screen items-center justify-center bg-[#070B17] text-cyan-400">
+        <div className="text-center">
+          <RefreshCw size={30} className="mx-auto mb-4 animate-spin" />
+          <p className="text-sm font-semibold">
+            Loading TechWiz dashboard...
+          </p>
+        </div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#050711] p-6 text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#070B17] p-6 text-white">
         <p>We couldn't load your profile.</p>
 
         {error && (
@@ -668,888 +701,1255 @@ export default function Dashboard() {
       </div>
     );
   }
+    return (
+    <div className="min-h-screen bg-[#070B17] text-white">
+      <div className="min-h-screen lg:flex">
 
-  return (
-    <div className="min-h-screen bg-[#050711] px-5 py-6 text-white md:px-10">
+        {/* SIDEBAR */}
+        <aside className="border-b border-white/10 bg-[#0B1425] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen lg:w-[298px] lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:border-white/10">
 
-      {/* HEADER */}
-      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-white/10 py-5">
-        <h1 className="text-2xl font-black">
-          TECH<span className="text-cyan-400">WIZ</span>.
-        </h1>
+          {/* BRAND */}
+          <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
+              <ShieldCheck size={29} />
+            </div>
 
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <button
-              onClick={() => setNotificationOpen((open) => !open)}
-              aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`}
-              className="relative rounded-lg border border-white/10 p-2.5 text-gray-300 transition hover:border-cyan-400 hover:text-cyan-400"
-            >
-              <Bell size={19} />
-
-              {unreadNotificationCount > 0 && (
-                <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-black text-white">
-                  {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
-                </span>
-              )}
-            </button>
-
-            {notificationOpen && (
-              <div className="absolute right-0 z-50 mt-3 w-[min(90vw,360px)] rounded-xl border border-white/10 bg-[#0D1323] p-4 shadow-2xl">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-bold text-white">Notifications</p>
-
-                  <button
-                    onClick={markAllNotificationsRead}
-                    disabled={unreadNotificationCount === 0}
-                    className="text-xs font-semibold text-cyan-300 hover:underline disabled:opacity-40"
-                  >
-                    Mark all read
-                  </button>
-                </div>
-
-                {notifications.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-gray-400">
-                    No notifications yet.
-                  </p>
-                ) : (
-                  <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-                    {notifications.slice(0, 8).map((item) => (
-                      <button
-                        key={item.id}
-                        onClick={() => markNotificationRead(item.id)}
-                        className={`block w-full rounded-lg border p-3 text-left ${
-                          item.is_read
-                            ? "border-white/5 bg-white/[0.02]"
-                            : "border-cyan-400/20 bg-cyan-400/[0.06]"
-                        }`}
-                      >
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-gray-100">
-                            {item.title}
-                          </span>
-
-                          {!item.is_read && (
-                            <span className="h-2 w-2 rounded-full bg-cyan-400" />
-                          )}
-                        </span>
-
-                        <span className="mt-1 block text-xs text-gray-400">
-                          {item.message}
-                        </span>
-
-                        <span className="mt-2 block text-[11px] text-gray-500">
-                          {new Date(item.created_at).toLocaleString()}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <button
-                  onClick={() => {
-                    setNotificationOpen(false);
-                    document
-                      .getElementById("notifications-center")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="mt-3 w-full rounded-lg border border-white/10 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/40"
-                >
-                  View all notifications
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-gray-300 transition hover:border-cyan-400 hover:text-cyan-400"
-          >
-            <LogOut size={17} />
-            Logout
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl py-12">
-
-        {/* WELCOME */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-bold tracking-widest text-cyan-400">
-              STUDENT DASHBOARD
-            </p>
-
-            <h2 className="mt-4 text-3xl font-black md:text-4xl">
-              Welcome, {profile.full_name || "TechWiz Member"}!
-            </h2>
-
-            <p className="mt-3 text-gray-400">
-              Your TechWiz journey starts here.
-            </p>
-          </div>
-
-          <button
-            onClick={refreshDashboard}
-            disabled={taskLoading}
-            className="flex items-center gap-2 rounded-lg border border-white/10 px-4 py-3 text-gray-300 transition hover:border-cyan-400 hover:text-cyan-400"
-          >
-            <RefreshCw
-              size={17}
-              className={taskLoading ? "animate-spin" : ""}
-            />
-            Refresh
-          </button>
-        </div>
-
-        {/* ERROR MESSAGE */}
-        {error && (
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-red-300">
-            <AlertCircle size={20} className="mt-0.5 shrink-0" />
-
-            <p className="text-sm">{error}</p>
-
-            <button
-              onClick={() => setError("")}
-              className="ml-auto"
-              aria-label="Dismiss error"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        )}
-
-        {/* SUCCESS MESSAGE */}
-        {success && (
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-green-400/30 bg-green-400/10 p-4 text-green-300">
-            <CheckCircle size={20} className="mt-0.5 shrink-0" />
-
-            <p className="text-sm">{success}</p>
-
-            <button
-              onClick={() => setSuccess("")}
-              className="ml-auto"
-              aria-label="Dismiss message"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        )}
-
-        {/* STATISTICS */}
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
-          <div className="rounded-2xl border border-cyan-400/20 bg-[#0D1323] p-5">
-            <ClipboardList className="text-cyan-400" size={27} />
-
-            <p className="mt-4 text-sm text-gray-400">
-              Total Tasks
-            </p>
-
-            <h3 className="mt-1 text-3xl font-black">
-              {tasks.length}
-            </h3>
-          </div>
-
-          <div className="rounded-2xl border border-yellow-400/20 bg-[#0D1323] p-5">
-            <Clock className="text-yellow-400" size={27} />
-
-            <p className="mt-4 text-sm text-gray-400">
-              Pending Tasks
-            </p>
-
-            <h3 className="mt-1 text-3xl font-black">
-              {pendingTasks}
-            </h3>
-          </div>
-
-          <div className="rounded-2xl border border-blue-400/20 bg-[#0D1323] p-5">
-            <CheckCircle className="text-blue-400" size={27} />
-
-            <p className="mt-4 text-sm text-gray-400">
-              Submitted Tasks
-            </p>
-
-            <h3 className="mt-1 text-3xl font-black">
-              {submittedTasks}
-            </h3>
-
-            <p className="mt-1 text-xs text-gray-500">
-              {approvedTasks} approved
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-purple-400/20 bg-[#0D1323] p-5">
-            <Trophy className="text-purple-400" size={27} />
-
-            <p className="mt-4 text-sm text-gray-400">
-              Points Earned
-            </p>
-
-            <h3 className="mt-1 text-3xl font-black">
-              {totalPoints}
-            </h3>
-          </div>
-
-        </div>
-
-        {/* NOTIFICATIONS CENTER */}
-        <section
-          id="notifications-center"
-          className="mt-8 rounded-2xl border border-yellow-400/20 bg-[#0D1323] p-6 md:p-8"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-2xl font-black">
-                Notifications Center
-              </h3>
-
-              <p className="mt-2 text-sm text-gray-400">
-                Live updates about task assignments, reviews, and points.
+              <h2 className="text-xl font-black tracking-tight">
+                TECHWIZ
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-400">
+                Member workspace
               </p>
             </div>
-
-            <div className="flex items-center gap-3">
-              <span className="rounded-full bg-yellow-400/10 px-4 py-2 text-sm font-bold text-yellow-300">
-                {unreadNotificationCount} Unread
-              </span>
-
-              <button
-                onClick={markAllNotificationsRead}
-                disabled={unreadNotificationCount === 0}
-                className="text-sm font-semibold text-cyan-300 hover:underline disabled:opacity-40"
-              >
-                Mark all read
-              </button>
-            </div>
           </div>
 
-          {notifications.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-dashed border-white/20 p-8 text-center text-gray-400">
-              You're all caught up! No notifications yet.
-            </div>
-          ) : (
-            <div className="mt-6 space-y-3">
-              {notifications.map((item) => {
-                const styles = {
-                  assigned: "border-yellow-400/20 bg-yellow-400/5",
-                  submitted: "border-blue-400/20 bg-blue-400/5",
-                  approved: "border-green-400/20 bg-green-400/5",
-                  rejected: "border-red-400/20 bg-red-400/5",
-                  points: "border-purple-400/20 bg-purple-400/5",
-                };
+          {/* NAVIGATION LABEL */}
+          <div className="px-7 pt-7">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
+              Workspace
+            </p>
+          </div>
 
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex flex-wrap items-start justify-between gap-4 rounded-xl border p-4 ${
-                      styles[item.type] || "border-white/10 bg-[#080D1B]"
-                    } ${item.is_read ? "opacity-70" : ""}`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <span
-                        className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
-                          item.is_read ? "bg-gray-600" : "bg-cyan-400"
-                        }`}
-                      />
+          {/* SIDEBAR NAVIGATION */}
+          <nav className="flex gap-2 overflow-x-auto px-4 py-4 lg:flex-1 lg:flex-col lg:overflow-visible">
 
-                      <div className="min-w-0">
-                        <p className="font-bold text-gray-100">
-                          {item.title}
-                        </p>
+            {[
+              {
+                id: "overview",
+                label: "Overview",
+                icon: ClipboardList,
+              },
+              {
+                id: "my-tasks",
+                label: "My Tasks",
+                icon: ClipboardList,
+              },
+              {
+                id: "my-points",
+                label: "My Points",
+                icon: Trophy,
+              },
+              {
+                id: "recent-activity",
+                label: "Activity",
+                icon: Clock,
+              },
+              {
+                id: "club-leaderboard",
+                label: "Leaderboard",
+                icon: Trophy,
+              },
+              {
+                id: "my-profile",
+                label: "My Profile",
+                icon: User,
+              },
+              {
+                id: "notifications-center",
+                label: "Notifications",
+                icon: Bell,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
 
-                        <p className="mt-1 text-sm text-gray-300">
-                          {item.message}
-                        </p>
-
-                        <p className="mt-2 text-xs text-gray-500">
-                          {new Date(item.created_at).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      {item.type === "rejected" && item.related_task_id && (
-                        <button
-                          onClick={() => {
-                            setOpenSubmission(item.related_task_id);
-                            document
-                              .getElementById(`task-${item.related_task_id}`)
-                              ?.scrollIntoView({ behavior: "smooth" });
-                          }}
-                          className="text-xs font-bold text-cyan-300 hover:underline"
-                        >
-                          Resubmit task
-                        </button>
-                      )}
-
-                      {!item.is_read && (
-                        <button
-                          onClick={() => markNotificationRead(item.id)}
-                          className="text-xs font-semibold text-cyan-300 hover:underline"
-                        >
-                          Mark read
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* PROFILE AND MEMBERSHIP */}
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-
-          {/* MY PROFILE + PHOTO UPLOAD */}
-          <div className="rounded-2xl border border-cyan-400/20 bg-[#0D1323] p-7">
-
-            <div className="flex flex-wrap items-center gap-5">
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.full_name || "Profile photo"}
-                  className="h-24 w-24 rounded-full border-2 border-cyan-400 object-cover"
-                />
-              ) : (
-                <div className="grid h-24 w-24 place-items-center rounded-full border-2 border-cyan-400/40 bg-[#151E30] text-3xl font-bold text-cyan-400">
-                  {(profile.full_name || "U").charAt(0).toUpperCase()}
-                </div>
-              )}
-
-              <div className="min-w-0">
-                <h3 className="text-xl font-bold">
-                  My Profile
-                </h3>
-
-                <p className="mt-1 text-sm text-gray-400">
-                  Your TechWiz profile photo
-                </p>
-
-                <label
-                  className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 font-bold text-black transition hover:bg-cyan-300 ${
-                    uploadingPhoto ? "pointer-events-none opacity-50" : ""
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setNotificationOpen(false);
+                    setError("");
+                    setSuccess("");
+                  }}
+                  className={`flex shrink-0 items-center gap-4 rounded-2xl px-4 py-4 text-left text-sm font-semibold transition ${
+                    isActive
+                      ? "border border-cyan-400/10 bg-cyan-400/10 text-cyan-300"
+                      : "text-slate-400 hover:bg-white/5 hover:text-white"
                   }`}
                 >
-                  <Camera size={17} />
+                  <Icon size={21} />
 
-                  {uploadingPhoto
-                    ? "Uploading..."
-                    : profile.avatar_url
-                    ? "Change Photo"
-                    : "Upload Photo"}
+                  <span>{item.label}</span>
 
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={uploadProfilePhoto}
-                    disabled={uploadingPhoto}
-                  />
-                </label>
+                  {isActive && (
+                    <span className="ml-auto text-lg">›</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-                <p className="mt-2 text-xs text-gray-500">
-                  JPG, PNG or WebP · Maximum 1 MB
+          {/* SIDEBAR MESSAGE */}
+          <div className="mx-4 mb-5 rounded-2xl border border-cyan-400/10 bg-cyan-400/[0.05] p-5">
+            <p className="font-bold text-cyan-300">
+              Keep growing!
+            </p>
+
+            <p className="mt-2 text-xs leading-6 text-slate-400">
+              Complete your tasks and earn points to climb the leaderboard.
+            </p>
+          </div>
+
+          {/* LOGOUT - ALWAYS VISIBLE */}
+<div className="mt-auto shrink-0 border-t border-white/10 bg-[#0B1425] p-5">
+  <button
+    onClick={handleLogout}
+    className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition hover:bg-rose-400/10 hover:text-rose-300"
+  >
+    <LogOut size={20} />
+    Sign out
+  </button>
+</div>
+</aside>
+
+        {/* MAIN CONTENT */}
+        <div className="min-w-0 flex-1 lg:ml-[298px]">
+
+          {/* TOP HEADER */}
+          <header className="sticky top-0 z-20 border-b border-white/10 bg-[#070B17]/95 backdrop-blur-xl">
+            <div className="flex min-h-[90px] items-center justify-between gap-4 px-5 sm:px-8">
+
+              <div>
+                <h1 className="text-xl font-black sm:text-2xl">
+                  {{
+                    overview: "Member Dashboard",
+                    "my-tasks": "My Tasks",
+                    "my-points": "My Points",
+                    "recent-activity": "Activity",
+                    "club-leaderboard": "Leaderboard",
+                    "my-profile": "My Profile",
+                    "notifications-center": "Notifications",
+                  }[activeSection]}
+                </h1>
+
+                <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+                  {{
+                    overview: "Your TechWiz activity and progress",
+                    "my-tasks": "Manage and submit your assigned work",
+                    "my-points": "Track points earned through your work",
+                    "recent-activity": "Your latest TechWiz activity",
+                    "club-leaderboard": "See how you rank among club members",
+                    "my-profile": "Manage your member profile and membership",
+                    "notifications-center": "Updates and messages from your club",
+                  }[activeSection]}
                 </p>
               </div>
-            </div>
 
-            <div className="mt-6 border-t border-white/10 pt-5">
-
-              <p className="text-gray-400">
-                Name: {profile.full_name || "Not provided"}
-              </p>
-
-              <p className="mt-2 break-all text-gray-400">
-                Email: {profile.email}
-              </p>
-
-              <p className="mt-2 capitalize text-gray-400">
-                Role: {profile.role}
-              </p>
-
-              <p className="mt-2 text-gray-400">
-                Assigned domain{assignedDomains.length === 1 ? "" : "s"}:{" "}
-                <span className="text-cyan-300">
-                  {assignedDomains.length
-                    ? assignedDomains.join(", ")
-                    : "Not assigned yet"}
-                </span>
-              </p>
-
-              <button
-                onClick={() => navigate("/edit-profile")}
-                className="mt-6 flex items-center gap-2 rounded-lg bg-cyan-400 px-6 py-3 font-bold text-black transition hover:bg-cyan-300"
-              >
-                <Pencil size={18} />
-                Edit My Profile
-              </button>
-            </div>
-          </div>
-
-          {/* MEMBERSHIP STATUS */}
-          <div className="rounded-2xl border border-purple-400/20 bg-[#0D1323] p-7">
-            {profile.membership_status === "approved" ? (
-              <ShieldCheck className="text-green-400" size={35} />
-            ) : (
-              <Clock className="text-yellow-400" size={35} />
-            )}
-
-            <h3 className="mt-5 text-xl font-bold">
-              Membership Status
-            </h3>
-
-            <p className="mt-3 capitalize text-cyan-300">
-              {profile.membership_status}
-            </p>
-
-            <p className="mt-3 text-sm leading-6 text-gray-400">
-              {profile.membership_status === "pending"
-                ? "Your membership application is waiting for admin approval."
-                : profile.membership_status === "approved"
-                ? "Welcome! Your TechWiz membership is approved."
-                : "Your membership was not approved. Please contact the club administrators."}
-            </p>
-          </div>
-        </div>
-
-        {/* MY TASKS */}
-        <section className="mt-10 rounded-2xl border border-cyan-400/20 bg-[#0D1323] p-6 md:p-8">
-
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
               <div className="flex items-center gap-3">
-                <ClipboardList
-                  size={27}
-                  className="text-cyan-400"
-                />
 
-                <h3 className="text-2xl font-black">
-                  My Tasks
-                </h3>
-              </div>
+                {/* REFRESH */}
+                <button
+                  onClick={refreshDashboard}
+                  disabled={taskLoading}
+                  title="Refresh dashboard"
+                  className="rounded-2xl border border-white/10 bg-white/[0.02] p-3 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-300 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    size={19}
+                    className={taskLoading ? "animate-spin" : ""}
+                  />
+                </button>
 
-              <p className="mt-2 text-sm text-gray-400">
-                Tasks assigned to you by your domain lead.
-              </p>
-            </div>
-
-            <button
-              onClick={refreshDashboard}
-              className="text-sm text-cyan-400 hover:underline"
-            >
-              Refresh tasks
-            </button>
-          </div>
-
-          {tasks.length === 0 ? (
-            <div className="mt-7 rounded-xl border border-dashed border-white/20 p-10 text-center">
-              <ClipboardList
-                size={38}
-                className="mx-auto text-gray-500"
-              />
-
-              <p className="mt-4 font-semibold text-gray-300">
-                No tasks assigned yet.
-              </p>
-
-              <p className="mt-2 text-sm text-gray-500">
-                Your domain lead will assign tasks here.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-7 space-y-5">
-              {tasks.map((task) => {
-                const form = submissionForms[task.id] || {
-                  note: "",
-                  url: "",
-                };
-
-                const canSubmit =
-                  task.status === "pending" ||
-                  task.status === "rejected";
-
-                return (
-                  <article
-                    key={task.id}
-                    id={`task-${task.id}`}
-                    className="rounded-xl border border-white/10 bg-[#080D1B] p-5"
+                {/* NOTIFICATION DROPDOWN */}
+                <div className="relative">
+                  <button
+                    onClick={() =>
+                      setNotificationOpen(!notificationOpen)
+                    }
+                    title="Notifications"
+                    className="relative rounded-2xl border border-white/10 bg-white/[0.02] p-3 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-300"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Bell size={19} />
 
-                      <div className="min-w-0">
-                        <h4 className="text-xl font-bold">
-                          {task.title}
-                        </h4>
+                    {unreadNotificationCount > 0 && (
+                      <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-cyan-400 px-1 text-[10px] font-black text-[#06101D]">
+                        {unreadNotificationCount}
+                      </span>
+                    )}
+                  </button>
 
-                        <p className="mt-2 text-sm text-gray-400">
-                          {task.description ||
-                            "No additional description provided."}
-                        </p>
+                  {notificationOpen && (
+                    <div className="absolute right-0 top-14 z-50 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-white/10 bg-[#101B30] p-4 shadow-2xl">
 
-                        <div className="mt-4 flex flex-wrap gap-4 text-sm text-gray-400">
-                          <span>
-                            Domain:{" "}
-                            <span className="text-cyan-300">
-                              {task.domains?.name || "TechWiz"}
-                            </span>
-                          </span>
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold">
+                          Notifications
+                        </h3>
 
-                          <span className="flex items-center gap-1">
-                            <CalendarDays size={15} />
-                            Due: {task.due_date || "Not specified"}
-                          </span>
-
-                          <span className="flex items-center gap-1">
-                            <Trophy size={15} />
-                            {task.points} points
-                          </span>
-                        </div>
+                        <button
+                          onClick={() => setNotificationOpen(false)}
+                          className="text-slate-400 hover:text-white"
+                        >
+                          <X size={17} />
+                        </button>
                       </div>
 
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${
-                          statusStyle[task.status] ||
-                          "bg-gray-400/10 text-gray-300"
-                        }`}
+                      {notifications.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-500">
+                          No notifications yet.
+                        </p>
+                      ) : (
+                        <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+                          {notifications.slice(0, 6).map((item) => (
+                            <button
+                              key={item.id}
+                              onClick={() =>
+                                markNotificationRead(item.id)
+                              }
+                              className={`block w-full rounded-xl border p-3 text-left ${
+                                item.is_read
+                                  ? "border-white/5 bg-white/[0.02]"
+                                  : "border-cyan-400/20 bg-cyan-400/[0.06]"
+                              }`}
+                            >
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-bold">
+                                  {item.title}
+                                </span>
+
+                                {!item.is_read && (
+                                  <span className="h-2 w-2 rounded-full bg-cyan-400" />
+                                )}
+                              </span>
+
+                              <span className="mt-1 block text-xs text-slate-400">
+                                {item.message}
+                              </span>
+
+                              <span className="mt-2 block text-[10px] text-slate-500">
+                                {new Date(
+                                  item.created_at
+                                ).toLocaleString()}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => {
+                          setNotificationOpen(false);
+                          setActiveSection("notifications-center");
+                        }}
+                        className="mt-3 w-full rounded-xl border border-white/10 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/30"
                       >
-                        {task.status}
+                        View all notifications
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+               {/* PROFILE WITH QUICK CAMERA UPLOAD */}
+<div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.02] px-2 py-2 sm:px-3">
+
+  <div className="group relative">
+    {profile.avatar_url ? (
+      <img
+        src={profile.avatar_url}
+        alt={profile.full_name || "Profile"}
+        className="h-9 w-9 rounded-xl border border-cyan-400/50 object-cover"
+      />
+    ) : (
+      <div className="grid h-9 w-9 place-items-center rounded-xl border border-cyan-400/30 bg-cyan-400/10 font-bold text-cyan-300">
+        {(profile.full_name || "U")
+          .charAt(0)
+          .toUpperCase()}
+      </div>
+    )}
+
+    <label
+      title="Change profile photo"
+      className="absolute inset-0 grid cursor-pointer place-items-center rounded-xl bg-black/70 text-white opacity-0 transition group-hover:opacity-100"
+    >
+      <Camera size={17} />
+
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={uploadProfilePhoto}
+        disabled={uploadingPhoto}
+      />
+    </label>
+  </div>
+
+  <div className="hidden sm:block">
+    <p className="max-w-32 truncate text-sm font-bold">
+      {profile.full_name || "Member"}
+    </p>
+
+    {uploadingPhoto && (
+      <p className="text-[10px] text-cyan-300">
+        Uploading...
+      </p>
+    )}
+  </div>
+</div>
+              </div>
+            </div>
+          </header>
+
+          {/* PAGE CONTENT */}
+          <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+
+            {/* OVERVIEW PAGE */}
+            {activeSection === "overview" && (
+              <section id="overview">
+
+                {/* WELCOME BANNER */}
+                <div className="relative overflow-hidden rounded-[28px] border border-cyan-400/15 bg-gradient-to-br from-[#10263C] via-[#111A35] to-[#292044] p-7 sm:p-10">
+
+                  <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
+
+                  <div className="relative flex flex-col justify-between gap-8 xl:flex-row xl:items-center">
+
+                    <div className="max-w-3xl">
+                      <p className="text-sm font-black uppercase tracking-wide text-cyan-300">
+                        TECHWIZ CLUB • MEMBER SPACE
+                      </p>
+
+                      <h2 className="mt-5 text-3xl font-black leading-tight sm:text-4xl lg:text-[42px]">
+                        Welcome back,{" "}
+                        <span className="text-cyan-300">
+                          {profile.full_name || "Member"}
+                        </span>
+                        !
+                      </h2>
+
+                      <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
+                        Stay on top of your assigned work, track your achievements and keep moving up the leaderboard.
+                      </p>
+
+                      <div className="mt-7 flex flex-wrap gap-3">
+
+                        <button
+                          onClick={() => setActiveSection("my-tasks")}
+                          className="inline-flex items-center gap-3 rounded-xl bg-cyan-400 px-6 py-4 text-sm font-black text-[#06101D] transition hover:bg-cyan-300"
+                        >
+                          View my tasks
+                          <span className="text-lg">›</span>
+                        </button>
+
+                        <button
+                          onClick={() =>
+                            setActiveSection("club-leaderboard")
+                          }
+                          className="inline-flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.05] px-6 py-4 text-sm font-bold text-white transition hover:bg-white/10"
+                        >
+                          <Trophy size={19} />
+                          Leaderboard
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* CURRENT RANK */}
+                    <div className="flex min-w-[250px] items-center gap-4 rounded-2xl border border-white/10 bg-[#10172D]/60 p-5 backdrop-blur">
+
+                      <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-cyan-400/10 text-cyan-300">
+                        <Trophy size={34} />
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-slate-400">
+                          Your current rank
+                        </p>
+
+                        <p className="mt-1 text-3xl font-black">
+                          {myRank ? `#${myRank}` : "—"}
+                        </p>
+
+                        <p className="text-xs text-slate-400">
+                          Club leaderboard
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* STATISTICS */}
+                <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+                  {[
+                    {
+                      label: "Total tasks",
+                      value: tasks.length,
+                      note: "All assigned",
+                      icon: ClipboardList,
+                      color: "text-cyan-300",
+                      bg: "bg-cyan-400/10",
+                    },
+                    {
+                      label: "Pending tasks",
+                      value: pendingTasks,
+                      note: "Need attention",
+                      icon: Clock,
+                      color: "text-yellow-300",
+                      bg: "bg-yellow-400/10",
+                    },
+                    {
+                      label: "Approved tasks",
+                      value: approvedTasks,
+                      note: "Completed",
+                      icon: CheckCircle,
+                      color: "text-emerald-300",
+                      bg: "bg-emerald-400/10",
+                    },
+                    {
+                      label: "Total points",
+                      value: totalPoints,
+                      note: "Your achievement",
+                      icon: Trophy,
+                      color: "text-violet-300",
+                      bg: "bg-violet-400/10",
+                    },
+                  ].map((stat) => {
+                    const Icon = stat.icon;
+
+                    return (
+                      <div
+                        key={stat.label}
+                        className="rounded-2xl border border-white/10 bg-[#0D1728] p-6 transition hover:-translate-y-1 hover:border-cyan-400/20"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div
+                            className={`grid h-14 w-14 place-items-center rounded-2xl ${stat.bg} ${stat.color}`}
+                          >
+                            <Icon size={25} />
+                          </div>
+
+                          <span className="text-xs text-slate-500">
+                            {stat.note}
+                          </span>
+                        </div>
+
+                        <p className="mt-6 text-4xl font-black">
+                          {stat.value}
+                        </p>
+
+                        <p className="mt-2 text-sm text-slate-400">
+                          {stat.label}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* OTHER DASHBOARD PAGES CONTINUE IN PART 3 */}
+                        {/* OTHER DASHBOARD PAGES */}
+            <div className="mt-8 grid grid-cols-1 items-start gap-6">
+
+              <div className="min-w-0 space-y-6">
+
+                {/* MY TASKS PAGE */}
+                {activeSection === "my-tasks" && (
+                  <section
+                    id="my-tasks"
+                    className="rounded-2xl border border-white/10 bg-[#0D1728] p-5 sm:p-7"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-black">
+                          My Tasks
+                        </h2>
+
+                        <p className="mt-1 text-sm text-slate-400">
+                          View your assigned tasks and submit completed work.
+                        </p>
+                      </div>
+
+                      <div className="relative w-full sm:w-64">
+                        <Search
+                          size={18}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                        />
+
+                        <input
+                          type="text"
+                          value={taskSearch}
+                          onChange={(e) => setTaskSearch(e.target.value)}
+                          placeholder="Search your tasks..."
+                          className="w-full rounded-xl border border-white/10 bg-[#080E1D] py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/50"
+                        />
+                      </div>
+                    </div>
+
+                    {/* TASK STATUS SUMMARY */}
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      <span className="rounded-lg bg-yellow-400/10 px-3 py-2 text-xs font-bold text-yellow-300">
+                        {pendingTasks} Pending
+                      </span>
+
+                      <span className="rounded-lg bg-blue-400/10 px-3 py-2 text-xs font-bold text-blue-300">
+                        {submittedTasks} Submitted
+                      </span>
+
+                      <span className="rounded-lg bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-300">
+                        {approvedTasks} Approved
+                      </span>
+
+                      <span className="rounded-lg bg-rose-400/10 px-3 py-2 text-xs font-bold text-rose-300">
+                        {rejectedTasks} Revision requested
                       </span>
                     </div>
 
-                    {/* PREVIOUS SUBMISSION */}
-                    {task.submission_note && (
-                      <div className="mt-5 rounded-lg border border-white/10 bg-white/[0.03] p-4">
-                        <p className="text-sm font-bold text-gray-300">
-                          Your submission
-                        </p>
+                    {/* ERROR MESSAGE */}
+                    {error && (
+                      <div className="mt-5 flex items-start gap-3 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-300">
+                        <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                        <p>{error}</p>
 
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-gray-400">
-                          {task.submission_note}
-                        </p>
-
-                        {task.submission_url && (
-                          <a
-                            href={task.submission_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-3 inline-flex items-center gap-2 text-sm text-cyan-300 hover:underline"
-                          >
-                            <ExternalLink size={15} />
-                            View submitted project
-                          </a>
-                        )}
-                      </div>
-                    )}
-
-                    {/* REJECTED MESSAGE */}
-                    {task.status === "rejected" && (
-                      <div className="mt-5 rounded-lg border border-red-400/20 bg-red-400/5 p-4">
-                        <p className="font-bold text-red-300">
-                          Changes requested
-                        </p>
-
-                        <p className="mt-1 text-sm text-gray-400">
-                          Your lead has requested changes. Update your
-                          submission and send it again.
-                        </p>
-                      </div>
-                    )}
-
-                    {/* SUBMISSION FORM */}
-                    {canSubmit && (
-                      <div className="mt-5">
                         <button
-                          onClick={() =>
-                            setOpenSubmission(
-                              openSubmission === task.id ? null : task.id
-                            )
-                          }
-                          className="flex items-center gap-2 rounded-lg border border-cyan-400/30 px-4 py-2 text-sm font-bold text-cyan-300 transition hover:bg-cyan-400/10"
+                          onClick={() => setError("")}
+                          className="ml-auto"
+                          aria-label="Dismiss error"
                         >
-                          <Pencil size={16} />
-
-                          {task.status === "rejected"
-                            ? "Update and Resubmit"
-                            : "Submit Completed Work"}
+                          <X size={17} />
                         </button>
+                      </div>
+                    )}
 
-                        {openSubmission === task.id && (
-                          <div className="mt-5 space-y-4 rounded-xl border border-white/10 bg-[#0D1323] p-5">
+                    {/* SUCCESS MESSAGE */}
+                    {success && (
+                      <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4 text-sm text-emerald-300">
+                        <CheckCircle size={18} className="mt-0.5 shrink-0" />
+                        <p>{success}</p>
 
+                        <button
+                          onClick={() => setSuccess("")}
+                          className="ml-auto"
+                          aria-label="Dismiss message"
+                        >
+                          <X size={17} />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* TASK LIST */}
+                    {filteredTasks.length === 0 ? (
+                      <div className="mt-6 rounded-xl border border-dashed border-white/15 px-5 py-12 text-center">
+                        <ClipboardList
+                          size={35}
+                          className="mx-auto text-slate-500"
+                        />
+
+                        <p className="mt-3 font-semibold text-slate-300">
+                          {tasks.length === 0
+                            ? "No tasks assigned yet."
+                            : "No matching tasks found."}
+                        </p>
+
+                        <p className="mt-1 text-sm text-slate-500">
+                          {tasks.length === 0
+                            ? "Tasks will appear here when your domain lead assigns them."
+                            : "Try another search term."}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-6 space-y-4">
+                        {filteredTasks.map((task) => {
+                          const form = submissionForms[task.id] || {
+                            note: "",
+                            url: "",
+                          };
+
+                          const canSubmit =
+                            task.status === "pending" ||
+                            task.status === "rejected";
+
+                          return (
+                            <article
+                              key={task.id}
+                              id={`task-${task.id}`}
+                              className="rounded-xl border border-white/10 bg-[#080E1D] p-5 transition hover:border-cyan-400/20"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <h3 className="font-bold text-white">
+                                    {task.title}
+                                  </h3>
+
+                                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">
+                                    {task.description ||
+                                      "No additional description provided."}
+                                  </p>
+
+                                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+                                    <span>
+                                      Domain:{" "}
+                                      <span className="text-cyan-300">
+                                        {task.domains?.name ||
+                                          "Not specified"}
+                                      </span>
+                                    </span>
+
+                                    <span>
+                                      Due: {task.due_date || "Not specified"}
+                                    </span>
+
+                                    <span>
+                                      {task.points ?? 0} points
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <span
+                                  className={`rounded-full px-3 py-1.5 text-[11px] font-bold capitalize ${
+                                    statusStyle[task.status] ||
+                                    "bg-slate-400/10 text-slate-300"
+                                  }`}
+                                >
+                                  {task.status}
+                                </span>
+                              </div>
+
+                              {/* SUBMISSION DETAILS */}
+                              {task.submission_note && (
+                                <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.025] p-4">
+                                  <p className="text-xs font-bold text-slate-300">
+                                    Your submission
+                                  </p>
+
+                                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-400">
+                                    {task.submission_note}
+                                  </p>
+
+                                  {task.submission_url && (
+                                    <a
+                                      href={task.submission_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-cyan-300 hover:underline"
+                                    >
+                                      <ExternalLink size={13} />
+                                      View submitted project
+                                    </a>
+                                  )}
+                                </div>
+                              )}
+
+                              {task.status === "rejected" && (
+                                <div className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-300">
+                                  Changes requested. Update your submission and send it again.
+                                </div>
+                              )}
+
+                              {/* SUBMISSION BUTTON */}
+                              {canSubmit && (
+                                <div className="mt-5">
+                                  <button
+                                    onClick={() =>
+                                      setOpenSubmission(
+                                        openSubmission === task.id
+                                          ? null
+                                          : task.id
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 px-4 py-2.5 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400/10"
+                                  >
+                                    <Pencil size={14} />
+
+                                    {task.status === "rejected"
+                                      ? "Update and resubmit"
+                                      : "Submit completed work"}
+                                  </button>
+
+                                  {openSubmission === task.id && (
+                                    <div className="mt-4 space-y-4 rounded-xl border border-white/10 bg-[#0D1728] p-5">
+                                      <div>
+                                        <label
+                                          htmlFor={`note-${task.id}`}
+                                          className="mb-2 block text-xs font-semibold text-slate-300"
+                                        >
+                                          Describe your completed work
+                                        </label>
+
+                                        <textarea
+                                          id={`note-${task.id}`}
+                                          rows={3}
+                                          value={form.note}
+                                          onChange={(e) =>
+                                            updateSubmissionForm(
+                                              task.id,
+                                              "note",
+                                              e.target.value
+                                            )
+                                          }
+                                          placeholder="Explain what you completed..."
+                                          className="w-full rounded-lg border border-white/10 bg-[#080E1D] p-3 text-sm text-white outline-none focus:border-cyan-400"
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <label
+                                          htmlFor={`url-${task.id}`}
+                                          className="mb-2 block text-xs font-semibold text-slate-300"
+                                        >
+                                          Project link (optional)
+                                        </label>
+
+                                        <input
+                                          id={`url-${task.id}`}
+                                          type="url"
+                                          value={form.url}
+                                          onChange={(e) =>
+                                            updateSubmissionForm(
+                                              task.id,
+                                              "url",
+                                              e.target.value
+                                            )
+                                          }
+                                          placeholder="https://github.com/..."
+                                          className="w-full rounded-lg border border-white/10 bg-[#080E1D] p-3 text-sm text-white outline-none focus:border-cyan-400"
+                                        />
+                                      </div>
+
+                                      <div className="flex flex-wrap gap-2">
+                                        <button
+                                          onClick={() => submitTask(task)}
+                                          disabled={submittingId === task.id}
+                                          className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2.5 text-xs font-black text-[#06101D] transition hover:bg-cyan-300 disabled:opacity-50"
+                                        >
+                                          <Send size={14} />
+
+                                          {submittingId === task.id
+                                            ? "Submitting..."
+                                            : "Confirm submission"}
+                                        </button>
+
+                                        <button
+                                          onClick={() =>
+                                            setOpenSubmission(null)
+                                          }
+                                          className="rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold text-slate-300"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {task.status === "submitted" && (
+                                <p className="mt-4 text-xs text-blue-300">
+                                  Submitted and waiting for review.
+                                </p>
+                              )}
+
+                              {task.status === "approved" && (
+                                <p className="mt-4 text-xs text-emerald-300">
+                                  Your task has been approved.
+                                </p>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* MY POINTS PAGE */}
+                {activeSection === "my-points" && (
+                  <section
+                    id="my-points"
+                    className="rounded-2xl border border-violet-400/15 bg-[#0D1728] p-5 sm:p-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Trophy size={21} className="text-violet-300" />
+
+                      <h2 className="text-xl font-black">
+                        Points history
+                      </h2>
+                    </div>
+
+                    <p className="mt-1 text-sm text-slate-400">
+                      Points awarded for your approved work.
+                    </p>
+
+                    {/* TOTAL POINTS CARD */}
+                    <div className="mt-5 rounded-xl border border-violet-400/15 bg-violet-400/[0.05] p-5">
+                      <p className="text-xs font-semibold text-slate-400">
+                        Your total points
+                      </p>
+
+                      <p className="mt-2 text-4xl font-black text-violet-300">
+                        {totalPoints}
+                      </p>
+                    </div>
+
+                    {points.length === 0 ? (
+                      <div className="mt-5 rounded-xl border border-dashed border-white/15 p-7 text-center text-sm text-slate-500">
+                        No points awarded yet.
+                      </div>
+                    ) : (
+                      <div className="mt-5 divide-y divide-white/5">
+                        {points.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-3 py-4"
+                          >
                             <div>
-                              <label
-                                htmlFor={`note-${task.id}`}
-                                className="mb-2 block text-sm font-semibold text-gray-300"
-                              >
-                                Describe your completed work
-                              </label>
+                              <p className="text-sm font-semibold text-slate-200">
+                                {item.reason || "Points awarded"}
+                              </p>
 
-                              <textarea
-                                id={`note-${task.id}`}
-                                rows={4}
-                                value={form.note}
-                                onChange={(e) =>
-                                  updateSubmissionForm(
-                                    task.id,
-                                    "note",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Explain what you completed..."
-                                className="w-full rounded-lg border border-white/10 bg-[#080D1B] p-3 text-white outline-none focus:border-cyan-400"
-                              />
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                {new Date(
+                                  item.created_at
+                                ).toLocaleDateString()}
+                              </p>
                             </div>
 
-                            <div>
-                              <label
-                                htmlFor={`url-${task.id}`}
-                                className="mb-2 block text-sm font-semibold text-gray-300"
-                              >
-                                Project link (optional)
-                              </label>
+                            <span className="text-sm font-black text-emerald-300">
+                              +{item.points} pts
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
-                              <input
-                                id={`url-${task.id}`}
-                                type="url"
-                                value={form.url}
-                                onChange={(e) =>
-                                  updateSubmissionForm(
-                                    task.id,
-                                    "url",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="https://github.com/..."
-                                className="w-full rounded-lg border border-white/10 bg-[#080D1B] p-3 text-white outline-none focus:border-cyan-400"
-                              />
-                            </div>
+                {/* ACTIVITY PAGE */}
+                {activeSection === "recent-activity" && (
+                  <section
+                    id="recent-activity"
+                    className="rounded-2xl border border-cyan-400/15 bg-[#0D1728] p-5 sm:p-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Clock size={21} className="text-cyan-300" />
 
-                            <div className="flex flex-wrap gap-3">
-                              <button
-                                onClick={() => submitTask(task)}
-                                disabled={submittingId === task.id}
-                                className="flex items-center gap-2 rounded-lg bg-green-400 px-5 py-3 font-bold text-black transition hover:bg-green-300 disabled:opacity-50"
-                              >
-                                <Send size={16} />
+                      <h2 className="text-xl font-black">
+                        Recent activity
+                      </h2>
+                    </div>
 
-                                {submittingId === task.id
-                                  ? "Submitting..."
-                                  : "Confirm Submission"}
-                              </button>
+                    <p className="mt-1 text-sm text-slate-400">
+                      Your latest task and points activity.
+                    </p>
 
-                              <button
-                                onClick={() => setOpenSubmission(null)}
-                                className="rounded-lg border border-white/10 px-5 py-3 text-gray-300 hover:border-white/30"
-                              >
-                                Cancel
-                              </button>
+                    {activityTimeline.length === 0 ? (
+                      <div className="mt-5 rounded-xl border border-dashed border-white/15 p-7 text-center text-sm text-slate-500">
+                        Your activity will appear here when you receive tasks or points.
+                      </div>
+                    ) : (
+                      <div className="mt-6 space-y-5">
+                        {activityTimeline.map((activity) => (
+                          <div
+                            key={activity.id}
+                            className="flex gap-3"
+                          >
+                            <span
+                              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${activity.color}`}
+                            />
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-semibold text-slate-200">
+                                  {activity.title}
+                                </p>
+
+                                {activity.points !== undefined && (
+                                  <span className="text-xs font-bold text-emerald-300">
+                                    +{activity.points} pts
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="mt-1 text-xs text-slate-400">
+                                {activity.description}
+                              </p>
+
+                              <p className="mt-1 text-[10px] text-slate-600">
+                                {new Date(
+                                  activity.date
+                                ).toLocaleString()}
+                              </p>
                             </div>
                           </div>
-                        )}
+                        ))}
                       </div>
                     )}
+                  </section>
+                )}
 
-                    {task.status === "submitted" && (
-                      <p className="mt-5 text-sm text-blue-300">
-                        Your work has been submitted and is waiting for review.
-                      </p>
-                    )}
+                {/* LEADERBOARD PAGE */}
+                {activeSection === "club-leaderboard" && (
+                  <section
+                    id="club-leaderboard"
+                    className="rounded-2xl border border-amber-400/15 bg-[#0D1728] p-5 sm:p-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Trophy size={21} className="text-amber-300" />
 
-                    {task.status === "approved" && (
-                      <p className="mt-5 text-sm text-green-300">
-                        Your task has been approved. Check your points below.
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                        <h2 className="text-xl font-black">
+                          Club leaderboard
+                        </h2>
+                      </div>
 
-        {/* POINTS HISTORY */}
-        <section className="mt-8 rounded-2xl border border-purple-400/20 bg-[#0D1323] p-6 md:p-8">
-          <div className="flex items-center gap-3">
-            <Trophy size={27} className="text-purple-400" />
-
-            <h3 className="text-2xl font-black">
-              My Points
-            </h3>
-          </div>
-
-          <p className="mt-2 text-sm text-gray-400">
-            Your approved task points and achievements.
-          </p>
-
-          {points.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-dashed border-white/20 p-8 text-center">
-              <p className="text-gray-400">
-                No points awarded yet. Complete your tasks to earn points!
-              </p>
-            </div>
-          ) : (
-            <div className="mt-6 space-y-3">
-              {points.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#080D1B] p-4"
-                >
-                  <div>
-                    <p className="font-semibold text-gray-200">
-                      {item.reason}
-                    </p>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                      {new Date(item.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  <span className="font-bold text-green-400">
-                    +{item.points} pts
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ACTIVITY TIMELINE */}
-        <section className="mt-8 rounded-2xl border border-cyan-400/20 bg-[#0D1323] p-6 md:p-8">
-          <div className="flex items-center gap-3">
-            <Clock size={27} className="text-cyan-400" />
-
-            <h3 className="text-2xl font-black">
-              Recent Activity
-            </h3>
-          </div>
-
-          <p className="mt-2 text-sm text-gray-400">
-            Follow your progress and achievements in TechWiz.
-          </p>
-
-          {activityTimeline.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-dashed border-white/20 p-8 text-center text-gray-400">
-              Your activity will appear here.
-            </div>
-          ) : (
-            <div className="mt-7 space-y-6">
-              {activityTimeline.map((activity, index) => (
-                <div key={activity.id} className="flex gap-4">
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={`h-3 w-3 rounded-full ${activity.color}`}
-                    />
-
-                    {index !== activityTimeline.length - 1 && (
-                      <span className="mt-2 min-h-10 w-px bg-white/10" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 pb-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-bold text-gray-200">
-                        {activity.title}
-                      </p>
-
-                      {activity.points !== undefined && (
-                        <span className="font-bold text-green-400">
-                          +{activity.points} pts
+                      {myRank && (
+                        <span className="rounded-full bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300">
+                          Your rank: #{myRank}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1 text-sm text-gray-400">
-                      {activity.description}
+                    <p className="mt-1 text-sm text-slate-400">
+                      Rankings based on points awarded for approved work.
                     </p>
 
-                    <p className="mt-2 text-xs text-gray-500">
-                      {new Date(activity.date).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* LEADERBOARD */}
-        <section className="mt-8 rounded-2xl border border-yellow-400/20 bg-[#0D1323] p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Trophy size={27} className="text-yellow-400" />
-
-              <h3 className="text-2xl font-black">
-                Club Leaderboard
-              </h3>
-            </div>
-
-            {myRank && (
-              <span className="rounded-full bg-yellow-400/10 px-4 py-2 text-sm font-bold text-yellow-300">
-                Your rank: #{myRank}
-              </span>
-            )}
-          </div>
-
-          <p className="mt-2 text-sm text-gray-400">
-            Rankings are based on points awarded for approved work.
-          </p>
-
-          {!leaderboardAvailable ? (
-            <p className="mt-5 rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4 text-sm text-yellow-200">
-              Leaderboard data is currently restricted by database permissions.
-              Ask the project administrator to enable the required read access.
-            </p>
-          ) : leaderboard.length === 0 ? (
-            <p className="mt-5 rounded-xl border border-dashed border-white/20 p-6 text-center text-gray-400">
-              No approved members found yet.
-            </p>
-          ) : (
-            <div className="mt-5 space-y-3">
-              {leaderboard.map((member, index) => (
-                <div
-                  key={member.id}
-                  className={`flex items-center justify-between gap-4 rounded-xl border p-4 ${
-                    member.id === profile.id
-                      ? "border-cyan-400/40 bg-cyan-400/5"
-                      : "border-white/10 bg-[#080D1B]"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <span className="w-8 shrink-0 text-center font-black text-yellow-300">
-                      #{index + 1}
-                    </span>
-
-                    {member.avatar_url ? (
-                      <img
-                        src={member.avatar_url}
-                        alt={member.name}
-                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover"
-                      />
+                    {!leaderboardAvailable ? (
+                      <p className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200">
+                        Leaderboard data is restricted by database permissions. Ask the project administrator to check the required Supabase read policies.
+                      </p>
+                    ) : leaderboard.length === 0 ? (
+                      <p className="mt-5 rounded-xl border border-dashed border-white/15 p-7 text-center text-sm text-slate-500">
+                        No approved members found.
+                      </p>
                     ) : (
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-[#151E30] text-sm font-bold text-cyan-300">
-                        {member.name.charAt(0).toUpperCase()}
+                      <div className="mt-5 space-y-2">
+                        {leaderboard.map((member, index) => (
+                          <div
+                            key={member.id}
+                            className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
+                              member.id === profile.id
+                                ? "border-cyan-400/30 bg-cyan-400/[0.05]"
+                                : "border-white/5 bg-[#080E1D]"
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="w-7 text-center text-xs font-black text-amber-300">
+                                #{index + 1}
+                              </span>
+
+                              {member.avatar_url ? (
+                                <img
+                                  src={member.avatar_url}
+                                  alt={member.name}
+                                  className="h-9 w-9 rounded-full border border-white/10 object-cover"
+                                />
+                              ) : (
+                                <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-xs font-bold text-cyan-300">
+                                  {member.name.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+
+                              <p className="truncate text-sm font-semibold text-slate-200">
+                                {member.name}
+                                {member.id === profile.id ? " (You)" : ""}
+                              </p>
+                            </div>
+
+                            <span className="shrink-0 text-xs font-black text-emerald-300">
+                              {member.points} pts
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* PROFILE PAGE */}
+                {activeSection === "my-profile" && (
+                  <>
+                    <section
+                      id="my-profile"
+                      className="rounded-2xl border border-cyan-400/15 bg-[#0D1728] p-5 sm:p-6"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-xl font-black">
+                          My profile
+                        </h2>
+
+                        <User size={20} className="text-cyan-300" />
+                      </div>
+
+                      <div className="mt-6 flex flex-wrap items-center gap-4">
+                        {profile.avatar_url ? (
+                          <img
+                            src={profile.avatar_url}
+                            alt={profile.full_name || "Profile photo"}
+                            className="h-20 w-20 rounded-full border-2 border-cyan-400/60 object-cover"
+                          />
+                        ) : (
+                          <div className="grid h-20 w-20 place-items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 text-2xl font-black text-cyan-300">
+                            {(profile.full_name || "U")
+                              .charAt(0)
+                              .toUpperCase()}
+                          </div>
+                        )}
+
+                        <div className="min-w-0">
+                          <p className="text-lg font-bold">
+                            {profile.full_name || "TechWiz Member"}
+                          </p>
+
+                          <p className="mt-1 text-sm text-slate-400">
+                            {profile.email}
+                          </p>
+
+                          <p className="mt-1 text-xs capitalize text-cyan-300">
+                            {profile.role || "Member"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* PHOTO UPLOAD */}
+                      <label
+                        className={`mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-xs font-bold text-cyan-300 hover:bg-cyan-400/15 ${
+                          uploadingPhoto
+                            ? "pointer-events-none opacity-50"
+                            : ""
+                        }`}
+                      >
+                        <Camera size={15} />
+
+                        {uploadingPhoto
+                          ? "Uploading..."
+                          : profile.avatar_url
+                            ? "Change profile photo"
+                            : "Upload profile photo"}
+
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={uploadProfilePhoto}
+                          disabled={uploadingPhoto}
+                        />
+                      </label>
+
+                      <p className="mt-2 text-[10px] text-slate-600">
+                        JPG, PNG or WebP · Maximum 1 MB
+                      </p>
+
+                      <div className="mt-6 grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
+                        <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+                          <p className="text-xs text-slate-500">
+                            Member role
+                          </p>
+
+                          <p className="mt-2 text-sm font-semibold capitalize text-slate-200">
+                            {profile.role || "Member"}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+                          <p className="text-xs text-slate-500">
+                            Membership status
+                          </p>
+
+                          <p className="mt-2 text-sm font-semibold capitalize text-cyan-300">
+                            {profile.membership_status || "Unknown"}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4 sm:col-span-2">
+                          <p className="text-xs text-slate-500">
+                            Assigned domains
+                          </p>
+
+                          <p className="mt-2 text-sm font-semibold text-cyan-300">
+                            {assignedDomains.length
+                              ? assignedDomains.join(", ")
+                              : "Not assigned yet"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => navigate("/edit-profile")}
+                        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-5 py-3 text-xs font-black text-[#06101D] transition hover:bg-cyan-300"
+                      >
+                        <Pencil size={14} />
+                        Edit profile
+                      </button>
+                    </section>
+
+                    {/* MEMBERSHIP DETAILS */}
+                    <section className="rounded-2xl border border-violet-400/15 bg-[#0D1728] p-5 sm:p-6">
+                      <div className="flex items-center gap-2">
+                        {profile.membership_status === "approved" ? (
+                          <ShieldCheck
+                            size={20}
+                            className="text-emerald-300"
+                          />
+                        ) : (
+                          <Clock
+                            size={20}
+                            className="text-amber-300"
+                          />
+                        )}
+
+                        <h2 className="text-xl font-black">
+                          Membership
+                        </h2>
+                      </div>
+
+                      <p className="mt-4 inline-flex rounded-full bg-white/5 px-3 py-1.5 text-xs font-bold capitalize text-cyan-300">
+                        {profile.membership_status || "Unknown"}
+                      </p>
+
+                      <p className="mt-3 text-sm leading-6 text-slate-400">
+                        {profile.membership_status === "pending"
+                          ? "Your membership application is waiting for admin approval."
+                          : profile.membership_status === "approved"
+                            ? "Your TechWiz membership is approved."
+                            : "Please contact the club administrators for membership details."}
+                      </p>
+                    </section>
+                  </>
+                )}
+
+                {/* NOTIFICATIONS PAGE */}
+                {activeSection === "notifications-center" && (
+                  <section
+                    id="notifications-center"
+                    className="rounded-2xl border border-amber-400/15 bg-[#0D1728] p-5 sm:p-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Bell size={20} className="text-amber-300" />
+
+                        <h2 className="text-xl font-black">
+                          Notifications
+                        </h2>
+                      </div>
+
+                      <span className="rounded-full bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300">
+                        {unreadNotificationCount} unread
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm text-slate-400">
+                      Live updates from your club activity.
+                    </p>
+
+                    {notifications.length === 0 ? (
+                      <div className="mt-6 rounded-xl border border-dashed border-white/10 p-8 text-center">
+                        <Bell
+                          size={30}
+                          className="mx-auto text-slate-500"
+                        />
+
+                        <p className="mt-3 text-sm text-slate-400">
+                          No notifications yet.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-6 space-y-3">
+                        {notifications.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`rounded-xl border p-4 ${
+                              item.is_read
+                                ? "border-white/5 bg-white/[0.02]"
+                                : "border-cyan-400/15 bg-cyan-400/[0.04]"
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <span
+                                className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                                  item.is_read
+                                    ? "bg-slate-600"
+                                    : "bg-cyan-300"
+                                }`}
+                              />
+
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-bold text-slate-200">
+                                  {item.title}
+                                </p>
+
+                                <p className="mt-1 text-sm leading-6 text-slate-400">
+                                  {item.message}
+                                </p>
+
+                                <p className="mt-2 text-[10px] text-slate-600">
+                                  {new Date(
+                                    item.created_at
+                                  ).toLocaleString()}
+                                </p>
+
+                                {!item.is_read && (
+                                  <button
+                                    onClick={() =>
+                                      markNotificationRead(item.id)
+                                    }
+                                    className="mt-3 text-xs font-bold text-cyan-300 hover:underline"
+                                  >
+                                    Mark as read
+                                  </button>
+                                )}
+
+                                {item.type === "rejected" &&
+                                  item.related_task_id && (
+                                    <button
+                                      onClick={() => {
+                                        setActiveSection("my-tasks");
+                                        setOpenSubmission(
+                                          item.related_task_id
+                                        );
+                                      }}
+                                      className="ml-4 mt-3 text-xs font-bold text-cyan-300 hover:underline"
+                                    >
+                                      Resubmit task
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     )}
 
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-gray-200">
-                        {member.name}
-                        {member.id === profile.id ? " (You)" : ""}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="shrink-0 font-bold text-green-400">
-                    {member.points} pts
-                  </span>
-                </div>
-              ))}
+                    {unreadNotificationCount > 0 && (
+                      <button
+                        onClick={markAllNotificationsRead}
+                        className="mt-5 w-full rounded-lg border border-white/10 py-3 text-xs font-bold text-cyan-300 transition hover:border-cyan-400/30 hover:bg-cyan-400/5"
+                      >
+                        Mark all as read
+                      </button>
+                    )}
+                  </section>
+                )}
+              </div>
             </div>
-          )}
-        </section>
-      </main>
+
+            {/* FOOTER */}
+            <footer className="mt-10 border-t border-white/5 py-5 text-center text-[10px] tracking-wide text-slate-600">
+              TECHWIZ CLUB · MEMBER DASHBOARD
+            </footer>
+          </main>
+        </div>
+      </div>
     </div>
   );
 }

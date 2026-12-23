@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Trophy,
   Users,
@@ -25,6 +26,7 @@ const emptyTask = {
   assigned_to: "",
   due_date: "",
   points: 10,
+  priority: "medium",
 };
 
 const statusLabel = {
@@ -81,6 +83,9 @@ export default function LeadDashboard() {
   const [form, setForm] = useState(emptyTask);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
+
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -250,11 +255,34 @@ export default function LeadDashboard() {
     0
   );
 
-  const filteredTasks = visibleTasks.filter((task) =>
-    `${task.title} ${task.description || ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  const filteredTasks = visibleTasks.filter((task) => {
+    const matchesSearch =
+      `${task.title} ${task.description || ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "all" || task.status === statusFilter;
+
+    const matchesPriority =
+      priorityFilter === "all" ||
+      (task.priority || "medium") === priorityFilter;
+
+    return matchesSearch && matchesStatus && matchesPriority;
+  });
+
+  const workloadByMember = useMemo(() => {
+    const counts = {};
+
+    visibleTasks.forEach((task) => {
+      if (task.status !== "approved") {
+        counts[task.assigned_to] =
+          (counts[task.assigned_to] || 0) + 1;
+      }
+    });
+
+    return counts;
+  }, [visibleTasks]);
 
   const assignableMembers = useMemo(() => {
     const selectedDomain = domains.find(
@@ -290,7 +318,7 @@ export default function LeadDashboard() {
       .sort((a, b) => b.score - a.score);
   }, [members, points]);
 
-  // Upload and save the logged-in user's profile photo.
+  // Profile photo upload
   async function uploadProfilePhoto(event) {
     const file = event.target.files?.[0];
 
@@ -328,7 +356,6 @@ export default function LeadDashboard() {
 
       const filePath = `${user.id}/${Date.now()}.${extension}`;
 
-      // Step 1: Upload the image to the avatars bucket.
       const { error: storageError } = await supabase.storage
         .from("avatars")
         .upload(filePath, file, {
@@ -337,12 +364,13 @@ export default function LeadDashboard() {
         });
 
       if (storageError) {
-        throw new Error(`STORAGE UPLOAD ERROR: ${storageError.message}`);
+        throw new Error(
+          `STORAGE UPLOAD ERROR: ${storageError.message}`
+        );
       }
 
       uploadedPath = filePath;
 
-      // Step 2: Get the public URL.
       const { data: publicData } = supabase.storage
         .from("avatars")
         .getPublicUrl(filePath);
@@ -353,7 +381,6 @@ export default function LeadDashboard() {
         throw new Error("Could not generate the profile photo URL.");
       }
 
-      // Step 3: Update only the logged-in user's avatar_url.
       const {
         data: updatedProfile,
         error: profileError,
@@ -365,7 +392,9 @@ export default function LeadDashboard() {
         .single();
 
       if (profileError) {
-        throw new Error(`PROFILE UPDATE ERROR: ${profileError.message}`);
+        throw new Error(
+          `PROFILE UPDATE ERROR: ${profileError.message}`
+        );
       }
 
       setProfile((previous) => ({
@@ -380,14 +409,16 @@ export default function LeadDashboard() {
     } catch (e) {
       console.error("PROFILE PHOTO UPLOAD FAILED:", e);
 
-      // Remove the uploaded file if saving the profile URL failed.
       if (uploadedPath) {
         const { error: cleanupError } = await supabase.storage
           .from("avatars")
           .remove([uploadedPath]);
 
         if (cleanupError) {
-          console.error("Profile photo cleanup failed:", cleanupError);
+          console.error(
+            "Profile photo cleanup failed:",
+            cleanupError
+          );
         }
       }
 
@@ -398,6 +429,7 @@ export default function LeadDashboard() {
     }
   }
 
+  // Assign a new task
   async function createTask(e) {
     e.preventDefault();
 
@@ -425,9 +457,7 @@ export default function LeadDashboard() {
     );
 
     if (!selectedDomain || !selectedMember) {
-      setError(
-        "The selected member does not belong to this domain."
-      );
+      setError("The selected member does not belong to this domain.");
       return;
     }
 
@@ -445,6 +475,7 @@ export default function LeadDashboard() {
             assigned_by: user.id,
             due_date: form.due_date || null,
             points: Number(form.points),
+            priority: form.priority,
             status: "pending",
           })
           .select("*")
@@ -468,104 +499,91 @@ export default function LeadDashboard() {
     }
   }
 
-  // Only the lead assigned to the task's domain can review it.
-  async function updateStatus(task, status) {
-    setError("");
-    setNotice("Processing your approval...");
+  
+  // Database RPC handles domain authorization and atomic points awarding.
+  
+async function updateStatus(task, status, reviewComment = "") {
+  setError("");
+  setNotice("Processing your approval...");
 
-    if (
-      profile?.role !== "lead" ||
-      !domainIds.has(task.domain_id) ||
-      task.status !== "submitted" ||
-      !["approved", "rejected"].includes(status)
-    ) {
-      setNotice("");
-      setError(
-        "You are not allowed to review this task. Check your lead role and domain assignment."
-      );
-      return;
-    }
-
-    try {
-      const { data, error: updateError } = await supabase
-        .from("club_tasks")
-        .update({
-          status,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", task.id)
-        .eq("domain_id", task.domain_id)
-        .eq("status", "submitted")
-        .select("*")
-        .single();
-
-      if (updateError) throw updateError;
-      if (!data) throw new Error("No task was updated.");
-
-      setTasks((previous) =>
-        previous.map((item) =>
-          item.id === task.id ? data : item
-        )
-      );
-
-      if (status === "approved") {
-        const { data: existing, error: checkError } =
-          await supabase
-            .from("club_points")
-            .select("id")
-            .eq("task_id", task.id)
-            .maybeSingle();
-
-        if (checkError) throw checkError;
-
-        if (!existing) {
-          const { data: award, error: awardError } =
-            await supabase
-              .from("club_points")
-              .insert({
-                user_id: task.assigned_to,
-                domain_id: task.domain_id,
-                task_id: task.id,
-                points: Number(task.points),
-                reason: `Approved task: ${task.title}`,
-                awarded_by: user.id,
-              })
-              .select("*")
-              .single();
-
-          if (awardError) throw awardError;
-
-          setPoints((previous) => [award, ...previous]);
-        }
-      }
-
-      setNotice(
-        status === "approved"
-          ? "Task approved successfully!"
-          : "Task returned for revision."
-      );
-      setError("");
-    } catch (e) {
-      console.error("TASK APPROVAL ERROR:", e);
-      await load();
-      setNotice("");
-      setError(e.message || "Approval failed. Check Supabase permissions.");
-    }
+  if (
+    profile?.role !== "lead" ||
+    !domainIds.has(task.domain_id) ||
+    task.status !== "submitted" ||
+    !["approved", "rejected"].includes(status)
+  ) {
+    setNotice("");
+    setError(
+      "You are not allowed to review this task. Check your lead role and domain assignment."
+    );
+    return;
   }
 
+  try {console.log("TASK REVIEW DEBUG:", {
+  taskId: task.id,
+  status,
+  reviewComment,
+});
+   const { data, error: reviewError } = await supabase.rpc(
+  "review_club_task",
+  {
+    p_task_id: task.id,
+    p_status: status,
+    p_review_comment: reviewComment?.trim() || null,
+  }
+);
+
+console.log("REVIEW RPC RESPONSE:", data);
+console.log("REVIEW RPC ERROR:", reviewError);
+
+if (reviewError) throw reviewError;
+
+if (!data) {
+  throw new Error("The review did not return an updated task.");
+}
+
+    await load();
+
+    setNotice(
+      status === "approved"
+        ? "Task approved and points awarded successfully!"
+        : "Task returned for revision."
+    );
+
+    setError("");
+  } catch (e) {
+    console.error("TASK APPROVAL ERROR:", e);
+    await load();
+    setNotice("");
+    setError(e.message || "Approval failed. Check Supabase permissions.");
+  }
+}
+
+
+  // Member task submission
   async function submitTask(task) {
     setError("");
     setNotice("");
+
+    if (
+      task.assigned_to !== user?.id ||
+      !["pending", "rejected"].includes(task.status)
+    ) {
+      setError("This task cannot be submitted in its current state.");
+      return;
+    }
 
     try {
       const { data, error: submitError } = await supabase
         .from("club_tasks")
         .update({
           status: "submitted",
+          submitted_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq("id", task.id)
         .eq("assigned_to", user.id)
+        .in("status", ["pending", "rejected"])
         .select("*")
         .single();
 
@@ -599,7 +617,7 @@ export default function LeadDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 p-8 text-white">
+      <div className="min-h-screen bg-[#080E1D] p-8 text-white">
         <RefreshCw className="mr-2 inline animate-spin" />
         Loading TechWiz workspace...
       </div>
@@ -608,7 +626,7 @@ export default function LeadDashboard() {
 
   if (!profile || !["admin", "lead"].includes(profile.role)) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
+      <main className="min-h-screen bg-[#080E1D] p-8 text-white">
         <p className="text-red-300">
           {error || "Access restricted."}
         </p>
@@ -620,145 +638,392 @@ export default function LeadDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f6fb] text-slate-900 md:flex">
-      <aside className="w-full shrink-0 bg-[#241047] text-white md:min-h-screen md:w-64">
-        <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
-          <span className="rounded-xl bg-purple-500 p-2">
-            <Sparkles />
+    <div className="lead-dashboard-theme min-h-screen lg:flex">      <style>{`
+        .lead-dashboard-theme {
+          min-height: 100vh;
+          background: #080E1D;
+          color: #F8FAFC;
+        }
+
+        .lead-dashboard-theme .lead-panel {
+          background: #0D1728;
+          border: 1px solid rgba(148,163,184,.15);
+          border-radius: 18px;
+        }
+
+        .lead-dashboard-theme .lead-subpanel {
+          background: #14253A;
+          border: 1px solid #344B65;
+          border-radius: 14px;
+        }
+
+        .lead-dashboard-theme input,
+        .lead-dashboard-theme select,
+        .lead-dashboard-theme textarea {
+          display: block;
+          width: 100%;
+          min-height: 46px;
+          padding: 12px 14px;
+          background: #172A40 !important;
+          color: #F8FAFC !important;
+          border: 1px solid #344B65 !important;
+          border-radius: 11px !important;
+          font-family: inherit;
+          font-size: 14px;
+          font-weight: 500;
+          outline: none;
+          box-shadow: none;
+          transition:
+            background-color .2s ease,
+            border-color .2s ease,
+            box-shadow .2s ease;
+        }
+
+        .lead-dashboard-theme textarea {
+          min-height: 110px;
+          resize: vertical;
+          line-height: 1.6;
+        }
+
+        .lead-dashboard-theme input::placeholder,
+        .lead-dashboard-theme textarea::placeholder {
+          color: #91A4BA !important;
+          opacity: 1;
+        }
+
+        .lead-dashboard-theme input:hover,
+        .lead-dashboard-theme select:hover,
+        .lead-dashboard-theme textarea:hover {
+          background: #1B324B !important;
+          border-color: #4B6B8B !important;
+        }
+
+        .lead-dashboard-theme input:focus,
+        .lead-dashboard-theme select:focus,
+        .lead-dashboard-theme textarea:focus {
+          background: #1B324B !important;
+          border-color: #22D3EE !important;
+          outline: none;
+          box-shadow: 0 0 0 3px rgba(34,211,238,.13) !important;
+        }
+
+        .lead-dashboard-theme select {
+          cursor: pointer;
+          color-scheme: dark;
+        }
+
+        .lead-dashboard-theme input[type="date"] {
+          color-scheme: dark;
+        }
+
+        .lead-dashboard-theme input[type="number"] {
+          font-variant-numeric: tabular-nums;
+        }
+
+        /* IMPORTANT: prevent the file input from becoming visible */
+        .lead-dashboard-theme input[type="file"] {
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
+          min-height: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
+        }
+
+        .lead-dashboard-theme button {
+          transition: all .2s ease;
+        }
+
+        .lead-dashboard-theme button:disabled {
+          cursor: not-allowed;
+          opacity: .55;
+        }
+
+        .lead-dashboard-theme .priority-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 5px 11px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+
+        .lead-dashboard-theme .priority-high {
+          color: #FDA4AF;
+          background: rgba(244,63,94,.13);
+        }
+
+        .lead-dashboard-theme .priority-medium {
+          color: #FCD34D;
+          background: rgba(245,158,11,.13);
+        }
+
+        .lead-dashboard-theme .priority-low {
+          color: #6EE7B7;
+          background: rgba(16,185,129,.13);
+        }
+
+        .lead-dashboard-theme .task-overdue {
+          border-color: rgba(248,113,113,.6) !important;
+          box-shadow: 0 0 0 1px rgba(248,113,113,.12);
+        }
+
+        .lead-dashboard-theme .overdue-label {
+          color: #FCA5A5;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .lead-dashboard-theme ::-webkit-scrollbar {
+          width: 7px;
+          height: 7px;
+        }
+
+        .lead-dashboard-theme ::-webkit-scrollbar-track {
+          background: #0D1728;
+        }
+
+        .lead-dashboard-theme ::-webkit-scrollbar-thumb {
+          background: #344B65;
+          border-radius: 10px;
+        }
+
+        .lead-dashboard-theme ::-webkit-scrollbar-thumb:hover {
+          background: #4B6B8B;
+        }
+
+        @media (max-width: 1023px) {
+          .lead-dashboard-theme aside {
+            border-right: none;
+            border-bottom: 1px solid rgba(148,163,184,.15);
+          }
+        }
+
+        @media (max-width: 640px) {
+          .lead-dashboard-theme input,
+          .lead-dashboard-theme select,
+          .lead-dashboard-theme textarea {
+            font-size: 16px;
+          }
+        }
+      `}</style>
+
+      {/* FIXED SIDEBAR */}
+      <aside className="w-full shrink-0 bg-[#0D1728] text-white lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen lg:w-[298px] lg:flex-col lg:overflow-y-auto">
+
+        {/* BRAND */}
+        <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
+          <span className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-300">
+            <ShieldCheck size={27} />
           </span>
+
           <div>
-            <b className="text-xl">TechWiz</b>
-            <p className="text-xs text-purple-200">SRM Tech Club</p>
+            <b className="text-xl font-black tracking-tight">
+              TECHWIZ
+            </b>
+            <p className="text-sm text-slate-400">
+              Lead workspace
+            </p>
           </div>
         </div>
 
-        <nav className="flex gap-2 overflow-x-auto p-3 md:block">
+        {/* SIDEBAR LABEL */}
+        <div className="px-7 pt-7">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
+            Workspace
+          </p>
+        </div>
+
+        {/* NAVIGATION */}
+        <nav className="flex gap-2 overflow-x-auto p-4 lg:flex-1 lg:flex-col lg:overflow-visible">
           {nav.map(([id, label, Icon]) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold md:mb-2 md:w-full ${
+              onClick={() => {
+                setTab(id);
+                setError("");
+                setNotice("");
+              }}
+              className={`flex shrink-0 items-center gap-4 rounded-xl px-4 py-4 text-left text-sm font-semibold transition lg:w-full ${
                 tab === id
-                  ? "bg-purple-600 text-white"
-                  : "text-purple-100 hover:bg-white/10"
+                  ? "border border-cyan-400/15 bg-cyan-400/10 text-cyan-300"
+                  : "text-slate-400 hover:bg-white/5 hover:text-white"
               }`}
             >
-              <Icon size={18} />
-              {label}
+              <Icon size={20} />
+              <span>{label}</span>
+              {tab === id && <span className="ml-auto">›</span>}
             </button>
           ))}
         </nav>
 
-        <div className="hidden p-5 md:block">
-          <div className="rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 p-5">
-            <Sparkles size={24} />
-            <b className="mt-3 block">
-              Build · Collaborate · Innovate
-            </b>
-            <p className="mt-2 text-xs text-purple-100">
-              TechWiz Club workspace
-            </p>
-          </div>
+        {/* SIDEBAR MESSAGE */}
+        <div className="mx-4 mb-5 rounded-2xl border border-cyan-400/10 bg-cyan-400/[0.05] p-5">
+          <Sparkles size={23} className="text-cyan-300" />
+
+          <b className="mt-3 block text-cyan-300">
+            Build · Collaborate · Innovate
+          </b>
+
+          <p className="mt-2 text-xs leading-6 text-slate-400">
+            TechWiz Club workspace
+          </p>
+        </div>
+
+        {/* SIGN OUT */}
+        <div className="mt-auto shrink-0 border-t border-white/10 p-5">
+          <button
+            onClick={signOut}
+            className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition hover:bg-rose-400/10 hover:text-rose-300"
+          >
+            <LogOut size={20} />
+            Sign out
+          </button>
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 md:px-9">
+      {/* MAIN CONTENT */}
+      <main className="min-w-0 flex-1 lg:ml-[298px]">
+
+        {/* TOP HEADER */}
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[#080E1D]/95 px-5 py-5 backdrop-blur-xl md:px-9">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-purple-600">
+            <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">
               Lead Management & Performance Hub
             </p>
+
             <h1 className="mt-1 text-2xl font-black">
               {nav.find((item) => item[0] === tab)?.[1]}
             </h1>
+
+            <p className="mt-1 text-xs text-slate-400">
+              Manage your domains, members and tasks
+            </p>
           </div>
 
           <div className="flex items-center gap-3">
+
+            {/* REFRESH */}
             <button
               onClick={load}
-              className="rounded-xl border border-slate-200 p-3"
+              disabled={loading}
+              className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-300 disabled:opacity-50"
               title="Refresh"
             >
-              <RefreshCw size={18} />
+              <RefreshCw
+                size={18}
+                className={loading ? "animate-spin" : ""}
+              />
             </button>
 
-            <Avatar person={profile} size="h-11 w-11" />
+            {/* PROFILE */}
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2 py-2 sm:px-3">
+              <Avatar person={profile} size="h-9 w-9" />
 
-            <div className="text-right">
-              <b className="block text-sm">
-                {profile.full_name || profile.email}
-              </b>
-              <span className="text-xs text-slate-500">
-                {profile.role === "admin" ? "Administrator" : "Domain Lead"}
-              </span>
+              <div className="hidden sm:block">
+                <b className="block max-w-36 truncate text-sm">
+                  {profile.full_name || profile.email}
+                </b>
+
+                <span className="text-xs text-slate-400">
+                  {profile.role === "admin"
+                    ? "Administrator"
+                    : "Domain Lead"}
+                </span>
+              </div>
             </div>
 
+            {/* COMPACT CAMERA BUTTON */}
             <label
-              className="cursor-pointer rounded-xl border border-slate-200 p-3"
               title="Change profile photo"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#172A40] p-0 text-slate-300 transition hover:border-cyan-400 hover:text-cyan-300"
             >
-              <Camera size={18} />
+              <Camera size={15} strokeWidth={2} />
+
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                className="hidden"
                 onChange={uploadProfilePhoto}
                 disabled={uploadingPhoto}
               />
             </label>
-
-            <button
-              onClick={signOut}
-              className="rounded-xl border border-slate-200 p-3"
-              title="Sign out"
-            >
-              <LogOut size={18} />
-            </button>
           </div>
         </header>
 
-        <div className="mx-auto max-w-7xl space-y-6 p-5 md:p-8">
+        {/* PAGE CONTENT */}
+        <div className="mx-auto max-w-[1600px] space-y-6 p-5 md:p-8">
+
+          {/* ERROR MESSAGE */}
           {error && (
             <div
               role="alert"
-              className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700"
+              className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300"
             >
               <AlertCircle size={20} />
               {error}
             </div>
           )}
 
+          {/* SUCCESS MESSAGE */}
           {notice && (
             <div
               role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-700"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-300"
             >
               {uploadingPhoto ? "Uploading photo..." : notice}
             </div>
           )}
 
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat icon={Users} label="Approved members" value={members.length} />
-            <Stat icon={Layers} label="Your domains" value={domains.length} />
-            <Stat
-              icon={ClipboardList}
-              label="Open tasks"
-              value={visibleTasks.filter((task) => task.status !== "approved").length}
-            />
-            <Stat icon={Trophy} label="Points awarded" value={totalPoints} />
-          </section>
+          {/* OVERVIEW STATISTICS */}
+          {tab === "overview" && (
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat
+                icon={Users}
+                label="Approved members"
+                value={members.length}
+              />
 
+              <Stat
+                icon={Layers}
+                label="Your domains"
+                value={domains.length}
+              />
+
+              <Stat
+                icon={ClipboardList}
+                label="Open tasks"
+                value={
+                  visibleTasks.filter(
+                    (task) => task.status !== "approved"
+                  ).length
+                }
+              />
+
+              <Stat
+                icon={Trophy}
+                label="Points awarded"
+                value={totalPoints}
+              />
+            </section>
+          )}
+
+          {/* OVERVIEW */}
           {tab === "overview" && (
             <>
-              <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <section className="lead-panel p-6">
                 <div className="mb-5 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xl font-bold">Your domains</h2>
-                    <p className="text-sm text-slate-500">
+                    <h2 className="text-xl font-bold">
+                      Your domains
+                    </h2>
+
+                    <p className="text-sm text-slate-400">
                       Loaded from the TechWiz database
                     </p>
                   </div>
-                  <span className="rounded-full bg-purple-50 px-3 py-1 text-sm text-purple-700">
+
+                  <span className="rounded-full bg-cyan-500/15 px-3 py-1 text-sm text-cyan-300">
                     {domains.length} active
                   </span>
                 </div>
@@ -769,6 +1034,7 @@ export default function LeadDashboard() {
                       const domainTasks = visibleTasks.filter(
                         (task) => task.domain_id === domain.id
                       );
+
                       const approved = domainTasks.filter(
                         (task) => task.status === "approved"
                       ).length;
@@ -776,18 +1042,21 @@ export default function LeadDashboard() {
                       return (
                         <div
                           key={domain.id}
-                          className="rounded-xl border border-slate-200 bg-slate-50 p-5"
+                          className="lead-subpanel p-5"
                         >
-                          <div className="flex items-center gap-2 text-purple-700">
+                          <div className="flex items-center gap-2 text-cyan-300">
                             <Layers size={18} />
                             <b>{domain.name}</b>
                           </div>
-                          <p className="mt-2 min-h-10 text-sm text-slate-500">
-                            {domain.description || "No description available."}
+
+                          <p className="mt-2 min-h-10 text-sm text-slate-400">
+                            {domain.description ||
+                              "No description available."}
                           </p>
+
                           <div className="mt-4 flex justify-between text-sm">
                             <span>{domainTasks.length} tasks</span>
-                            <span className="font-semibold">
+                            <span className="font-semibold text-emerald-300">
                               {approved} approved
                             </span>
                           </div>
@@ -800,8 +1069,11 @@ export default function LeadDashboard() {
                 )}
               </section>
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h2 className="mb-4 text-xl font-bold">Recent tasks</h2>
+              <section className="lead-panel p-6">
+                <h2 className="mb-4 text-xl font-bold">
+                  Recent tasks
+                </h2>
+
                 <TaskTable
                   tasks={visibleTasks.slice(0, 6)}
                   memberName={memberName}
@@ -809,20 +1081,23 @@ export default function LeadDashboard() {
                 />
               </section>
             </>
-          )}
-
+          )}          {/* TASK MANAGEMENT */}
           {tab === "tasks" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="lead-panel p-6">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold">Task management</h2>
-                  <p className="text-sm text-slate-500">
+                  <h2 className="text-xl font-bold">
+                    Task management
+                  </h2>
+
+                  <p className="text-sm text-slate-400">
                     Assign work to members in your domains.
                   </p>
                 </div>
+
                 <button
                   onClick={() => setShowForm((value) => !value)}
-                  className="flex items-center gap-2 rounded-xl bg-purple-700 px-4 py-3 font-semibold text-white"
+                  className="flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-3 font-semibold text-[#071321] transition hover:bg-cyan-400"
                 >
                   <Plus size={18} />
                   Assign task
@@ -832,16 +1107,18 @@ export default function LeadDashboard() {
               {showForm && (
                 <form
                   onSubmit={createTask}
-                  className="mb-6 grid gap-4 rounded-xl bg-slate-50 p-5 md:grid-cols-2"
+                  className="lead-subpanel mb-6 grid gap-4 p-5 md:grid-cols-2"
                 >
                   <Field label="Task title">
                     <input
                       required
-                      value={form.title}
-                      onChange={(e) =>
-                        setForm({ ...form, title: e.target.value })
+                      value={form.title ?? ""} onChange={(e) =>
+                        setForm({
+                          ...form,
+                          title: e.target.value,
+                        })
                       }
-                      className="control"
+                      className="control w-full p-3"
                       placeholder="Enter task title"
                     />
                   </Field>
@@ -857,11 +1134,15 @@ export default function LeadDashboard() {
                           assigned_to: "",
                         })
                       }
-                      className="control"
+                      className="control w-full p-3"
                     >
                       <option value="">Select domain</option>
+
                       {domains.map((domain) => (
-                        <option key={domain.id} value={domain.id}>
+                        <option
+                          key={domain.id}
+                          value={domain.id}
+                        >
                           {domain.name}
                         </option>
                       ))}
@@ -873,23 +1154,34 @@ export default function LeadDashboard() {
                       required
                       value={form.assigned_to}
                       onChange={(e) =>
-                        setForm({ ...form, assigned_to: e.target.value })
+                        setForm({
+                          ...form,
+                          assigned_to: e.target.value,
+                        })
                       }
-                      className="control"
+                      className="control w-full p-3"
                       disabled={!form.domain_id}
                     >
-                      <option value="">Select approved member</option>
+                      <option value="">
+                        Select approved member
+                      </option>
+
                       {assignableMembers.map((member) => (
-                        <option key={member.id} value={member.id}>
+                        <option
+                          key={member.id}
+                          value={member.id}
+                        >
                           {member.full_name || member.email}
                         </option>
                       ))}
                     </select>
-                    {form.domain_id && assignableMembers.length === 0 && (
-                      <p className="mt-2 text-sm text-amber-600">
-                        No approved members are registered under this domain.
-                      </p>
-                    )}
+
+                    {form.domain_id &&
+                      assignableMembers.length === 0 && (
+                        <p className="mt-2 text-sm text-amber-400">
+                          No approved members are registered under this domain.
+                        </p>
+                      )}
                   </Field>
 
                   <Field label="Deadline">
@@ -897,10 +1189,30 @@ export default function LeadDashboard() {
                       type="date"
                       value={form.due_date}
                       onChange={(e) =>
-                        setForm({ ...form, due_date: e.target.value })
+                        setForm({
+                          ...form,
+                          due_date: e.target.value,
+                        })
                       }
-                      className="control"
+                      className="control w-full p-3"
                     />
+                  </Field>
+
+                  <Field label="Task priority">
+                    <select
+                      value={form.priority}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          priority: e.target.value,
+                        })
+                      }
+                      className="control w-full p-3"
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
                   </Field>
 
                   <Field label="Points on approval">
@@ -911,9 +1223,12 @@ export default function LeadDashboard() {
                       required
                       value={form.points}
                       onChange={(e) =>
-                        setForm({ ...form, points: e.target.value })
+                        setForm({
+                          ...form,
+                          points: e.target.value,
+                        })
                       }
-                      className="control"
+                      className="control w-full p-3"
                     />
                   </Field>
 
@@ -921,9 +1236,12 @@ export default function LeadDashboard() {
                     <textarea
                       value={form.description}
                       onChange={(e) =>
-                        setForm({ ...form, description: e.target.value })
+                        setForm({
+                          ...form,
+                          description: e.target.value,
+                        })
                       }
-                      className="control"
+                      className="control w-full p-3"
                       rows="2"
                     />
                   </Field>
@@ -933,17 +1251,19 @@ export default function LeadDashboard() {
                       disabled={
                         saving ||
                         !assignableMembers.some(
-                          (member) => member.id === form.assigned_to
+                          (member) =>
+                            member.id === form.assigned_to
                         )
                       }
-                      className="rounded-xl bg-purple-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
+                      className="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-[#071321] disabled:opacity-50"
                     >
                       {saving ? "Saving..." : "Save task"}
                     </button>
+
                     <button
                       type="button"
                       onClick={() => setShowForm(false)}
-                      className="rounded-xl border px-5 py-3"
+                      className="rounded-xl border border-white/10 px-5 py-3"
                     >
                       Cancel
                     </button>
@@ -951,14 +1271,46 @@ export default function LeadDashboard() {
                 </form>
               )}
 
-              <div className="mb-4 flex items-center gap-2 rounded-xl border px-3">
+              {/* SEARCH */}
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-white/10 bg-[#080E1D] px-3">
                 <Search size={18} className="text-slate-400" />
+
                 <input
-                  className="w-full py-3 outline-none"
+                  className="w-full border-0 py-3 outline-none"
                   placeholder="Search tasks..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+              </div>
+
+              {/* STATUS AND PRIORITY FILTERS */}
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <select
+                  className="control p-3"
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value)
+                  }
+                >
+                  <option value="all">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="submitted">Awaiting approval</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Needs revision</option>
+                </select>
+
+                <select
+                  className="control p-3"
+                  value={priorityFilter}
+                  onChange={(e) =>
+                    setPriorityFilter(e.target.value)
+                  }
+                >
+                  <option value="all">All priorities</option>
+                  <option value="high">High priority</option>
+                  <option value="medium">Medium priority</option>
+                  <option value="low">Low priority</option>
+                </select>
               </div>
 
               <TaskTable
@@ -969,19 +1321,27 @@ export default function LeadDashboard() {
             </section>
           )}
 
+          {/* TASK APPROVALS */}
           {tab === "approvals" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="lead-panel p-6">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-bold">
                     Your domain task approvals
                   </h2>
-                  <p className="text-sm text-slate-500">
+
+                  <p className="text-sm text-slate-400">
                     Review submissions from members in your assigned domains.
                   </p>
                 </div>
-                <span className="rounded-full bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700">
-                  {visibleTasks.filter((task) => task.status === "submitted").length} awaiting review
+
+                <span className="rounded-full bg-amber-500/15 px-3 py-2 text-sm font-semibold text-amber-300">
+                  {
+                    visibleTasks.filter(
+                      (task) => task.status === "submitted"
+                    ).length
+                  }{" "}
+                  awaiting review
                 </span>
               </div>
 
@@ -1001,22 +1361,23 @@ export default function LeadDashboard() {
             </section>
           )}
 
+          {/* POINTS AND LEADERBOARD */}
           {tab === "points" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="lead-panel p-6">
               <h2 className="mb-8 text-xl font-bold">
                 Points history & leaderboard
               </h2>
 
               {leaderboard.length > 0 ? (
                 <>
-                  {/* TOP THREE PODIUM */}
                   <div className="mb-10 grid grid-cols-3 items-end gap-3 sm:gap-8">
+
                     {/* SECOND PLACE */}
                     {leaderboard[1] ? (
                       <div className="flex flex-col items-center text-center">
                         <span className="mb-3 text-2xl">🥈</span>
 
-                        <div className="rounded-full border-4 border-slate-300 p-1 shadow-md">
+                        <div className="rounded-full border-4 border-slate-400 p-1 shadow-md">
                           <Avatar
                             person={leaderboard[1]}
                             size="h-16 w-16 sm:h-24 sm:w-24"
@@ -1024,16 +1385,17 @@ export default function LeadDashboard() {
                         </div>
 
                         <h3 className="mt-3 max-w-full truncate font-bold">
-                          {leaderboard[1].full_name || leaderboard[1].email}
+                          {leaderboard[1].full_name ||
+                            leaderboard[1].email}
                         </h3>
 
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-slate-400">
                           {leaderboard[1].score} pts
                         </p>
 
-                        <div className="mt-3 w-full rounded-t-2xl bg-slate-100 py-5">
-                          <b className="text-2xl text-slate-500">2</b>
-                          <p className="text-xs font-semibold text-slate-500">
+                        <div className="mt-3 w-full rounded-t-2xl bg-slate-700 py-5">
+                          <b className="text-2xl text-slate-200">2</b>
+                          <p className="text-xs font-semibold text-slate-300">
                             SECOND
                           </p>
                         </div>
@@ -1054,16 +1416,17 @@ export default function LeadDashboard() {
                       </div>
 
                       <h3 className="mt-3 max-w-full truncate font-bold">
-                        {leaderboard[0].full_name || leaderboard[0].email}
+                        {leaderboard[0].full_name ||
+                          leaderboard[0].email}
                       </h3>
 
-                      <p className="font-bold text-amber-600">
+                      <p className="font-bold text-amber-300">
                         {leaderboard[0].score} pts
                       </p>
 
-                      <div className="mt-3 w-full rounded-t-2xl bg-amber-100 py-8">
-                        <b className="text-3xl text-amber-600">1</b>
-                        <p className="text-xs font-bold text-amber-700">
+                      <div className="mt-3 w-full rounded-t-2xl bg-amber-500/15 py-8">
+                        <b className="text-3xl text-amber-300">1</b>
+                        <p className="text-xs font-bold text-amber-200">
                           CHAMPION
                         </p>
                       </div>
@@ -1074,7 +1437,7 @@ export default function LeadDashboard() {
                       <div className="flex flex-col items-center text-center">
                         <span className="mb-3 text-2xl">🥉</span>
 
-                        <div className="rounded-full border-4 border-orange-300 p-1 shadow-md">
+                        <div className="rounded-full border-4 border-orange-400 p-1 shadow-md">
                           <Avatar
                             person={leaderboard[2]}
                             size="h-16 w-16 sm:h-24 sm:w-24"
@@ -1082,16 +1445,17 @@ export default function LeadDashboard() {
                         </div>
 
                         <h3 className="mt-3 max-w-full truncate font-bold">
-                          {leaderboard[2].full_name || leaderboard[2].email}
+                          {leaderboard[2].full_name ||
+                            leaderboard[2].email}
                         </h3>
 
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-slate-400">
                           {leaderboard[2].score} pts
                         </p>
 
-                        <div className="mt-3 w-full rounded-t-2xl bg-orange-100 py-4">
-                          <b className="text-2xl text-orange-600">3</b>
-                          <p className="text-xs font-semibold text-orange-700">
+                        <div className="mt-3 w-full rounded-t-2xl bg-orange-500/15 py-4">
+                          <b className="text-2xl text-orange-300">3</b>
+                          <p className="text-xs font-semibold text-orange-200">
                             THIRD
                           </p>
                         </div>
@@ -1101,9 +1465,9 @@ export default function LeadDashboard() {
                     )}
                   </div>
 
-                  {/* REMAINING MEMBERS */}
+                  {/* OTHER RANKINGS */}
                   {leaderboard.length > 3 && (
-                    <div className="border-t border-slate-200 pt-6">
+                    <div className="border-t border-white/10 pt-6">
                       <h3 className="mb-4 font-bold">
                         Other Rankings
                       </h3>
@@ -1112,25 +1476,29 @@ export default function LeadDashboard() {
                         {leaderboard.slice(3).map((member, index) => (
                           <div
                             key={member.id}
-                            className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50"
+                            className="flex items-center gap-3 rounded-xl border border-white/10 p-3 transition hover:bg-white/5"
                           >
-                            <span className="w-8 font-bold text-slate-500">
+                            <span className="w-8 font-bold text-slate-400">
                               #{index + 4}
                             </span>
 
-                            <Avatar person={member} size="h-12 w-12" />
+                            <Avatar
+                              person={member}
+                              size="h-12 w-12"
+                            />
 
                             <div className="min-w-0 flex-1">
                               <b className="block truncate">
                                 {member.full_name || member.email}
                               </b>
-                              <p className="text-xs text-slate-500">
+
+                              <p className="text-xs text-slate-400">
                                 {normalizeDomains(member.domains).join(", ") ||
                                   "TechWiz Member"}
                               </p>
                             </div>
 
-                            <b className="text-purple-700">
+                            <b className="text-cyan-300">
                               {member.score} pts
                             </b>
                           </div>
@@ -1143,30 +1511,36 @@ export default function LeadDashboard() {
                 <Empty text="No leaderboard entries yet. Points appear after tasks are approved." />
               )}
 
-              {/* AWARD HISTORY - EXISTING FUNCTIONALITY */}
-              <h3 className="mb-3 mt-8 font-bold">Award history</h3>
+              {/* AWARD HISTORY */}
+              <h3 className="mb-3 mt-8 font-bold">
+                Award history
+              </h3>
 
               {points.map((point) => (
                 <div
                   key={point.id}
-                  className="flex justify-between gap-3 border-b py-3 text-sm"
+                  className="flex justify-between gap-3 border-b border-white/10 py-3 text-sm"
                 >
                   <span>
-                    {point.reason || "Task points"} · {memberName(point.user_id)}
+                    {point.reason || "Task points"} ·{" "}
+                    {memberName(point.user_id)}
                   </span>
-                  <b className="text-emerald-700">+{point.points}</b>
+
+                  <b className="text-emerald-300">
+                    +{point.points}
+                  </b>
                 </div>
               ))}
             </section>
-          )}
-
+          )}          {/* DOMAIN PERFORMANCE */}
           {tab === "performance" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="lead-panel p-6">
               <div className="mb-6">
                 <h2 className="text-xl font-bold">
                   Domain-wise task performance
                 </h2>
-                <p className="text-sm text-slate-500">
+
+                <p className="text-sm text-slate-400">
                   Completion rate is approved tasks divided by total assigned tasks.
                 </p>
               </div>
@@ -1181,24 +1555,32 @@ export default function LeadDashboard() {
                     const approved = domainTasks.filter(
                       (task) => task.status === "approved"
                     ).length;
+
                     const submitted = domainTasks.filter(
                       (task) => task.status === "submitted"
                     ).length;
+
                     const pending = domainTasks.filter(
                       (task) => task.status === "pending"
                     ).length;
+
                     const rejected = domainTasks.filter(
                       (task) => task.status === "rejected"
                     ).length;
 
                     const completion = domainTasks.length
-                      ? Math.round((approved / domainTasks.length) * 100)
+                      ? Math.round(
+                          (approved / domainTasks.length) * 100
+                        )
                       : 0;
 
                     const domainPoints = points
-                      .filter((point) => point.domain_id === domain.id)
+                      .filter(
+                        (point) => point.domain_id === domain.id
+                      )
                       .reduce(
-                        (sum, point) => sum + Number(point.points || 0),
+                        (sum, point) =>
+                          sum + Number(point.points || 0),
                         0
                       );
 
@@ -1209,35 +1591,65 @@ export default function LeadDashboard() {
                     return (
                       <div
                         key={domain.id}
-                        className="rounded-xl border border-slate-200 p-5"
+                        className="lead-subpanel p-5"
                       >
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <Avatar person={lead} />
+
                             <div>
-                              <h3 className="font-bold">{domain.name}</h3>
-                              <p className="text-xs text-slate-500">
+                              <h3 className="font-bold">
+                                {domain.name}
+                              </h3>
+
+                              <p className="text-xs text-slate-400">
                                 {lead?.full_name || "Lead not assigned"}
                               </p>
                             </div>
                           </div>
-                          <b className="text-lg">{completion}% complete</b>
+
+                          <b className="text-lg text-cyan-300">
+                            {completion}% complete
+                          </b>
                         </div>
 
-                        <div className="h-3 overflow-hidden rounded-full bg-slate-200">
+                        <div className="h-3 overflow-hidden rounded-full bg-slate-700">
                           <div
-                            className="h-full rounded-full bg-emerald-500 transition-all"
+                            className="h-full rounded-full bg-cyan-400 transition-all"
                             style={{ width: `${completion}%` }}
                           />
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-                          <Metric label="Total tasks" value={domainTasks.length} />
-                          <Metric label="Approved" value={approved} />
-                          <Metric label="Awaiting review" value={submitted} />
-                          <Metric label="Pending" value={pending} />
-                          <Metric label="Returned" value={rejected} />
-                          <Metric label="Points" value={domainPoints} />
+                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                          <Metric
+                            label="Total tasks"
+                            value={domainTasks.length}
+                          />
+
+                          <Metric
+                            label="Approved"
+                            value={approved}
+                          />
+
+                          <Metric
+                            label="Awaiting review"
+                            value={submitted}
+                          />
+
+                          <Metric
+                            label="Pending"
+                            value={pending}
+                          />
+
+                          <Metric
+                            label="Returned"
+                            value={rejected}
+                          />
+
+                          <Metric
+                            label="Points"
+                            value={domainPoints}
+                          />
                         </div>
                       </div>
                     );
@@ -1249,14 +1661,15 @@ export default function LeadDashboard() {
             </section>
           )}
 
+          {/* MEMBERS AND LEADS */}
           {tab === "members" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="lead-panel p-6">
               <h2 className="mb-4 text-xl font-bold">
                 Team leads and approved members
               </h2>
 
               <h3 className="mb-3 flex items-center gap-2 font-bold">
-                <Crown size={18} />
+                <Crown size={18} className="text-amber-300" />
                 Domain team leads
               </h3>
 
@@ -1275,46 +1688,69 @@ export default function LeadDashboard() {
                   return (
                     <div
                       key={lead.id}
-                      className="rounded-xl border p-4"
+                      className="lead-subpanel p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <Avatar person={lead} size="h-14 w-14" />
+                        <Avatar
+                          person={lead}
+                          size="h-14 w-14"
+                        />
+
                         <div className="min-w-0 flex-1">
                           <b className="block truncate">
                             {lead.full_name || lead.email}
                           </b>
-                          <p className="text-xs text-slate-500">
-                            {leadDomains.map((domain) => domain.name).join(", ")}
+
+                          <p className="text-xs text-slate-400">
+                            {leadDomains
+                              .map((domain) => domain.name)
+                              .join(", ")}
                           </p>
-                          <p className="mt-1 text-xs text-slate-500">
+
+                          <p className="mt-1 text-xs text-slate-400">
                             {teamSize} team members
                           </p>
                         </div>
-                        <Crown size={18} className="text-amber-500" />
+
+                        <Crown
+                          size={18}
+                          className="text-amber-400"
+                        />
                       </div>
                     </div>
                   );
                 })}
+
                 {teamLeads.length === 0 && (
                   <Empty text="No domain leads are assigned to the visible domains." />
                 )}
               </div>
 
               <h3 className="mb-3 font-bold">Members</h3>
+
               <div className="grid gap-3 md:grid-cols-2">
                 {members.map((member) => (
                   <div
                     key={member.id}
-                    className="flex items-center gap-3 rounded-xl border p-4"
+                    className="lead-subpanel flex items-center gap-3 p-4"
                   >
-                    <Avatar person={member} size="h-12 w-12" />
+                    <Avatar
+                      person={member}
+                      size="h-12 w-12"
+                    />
+
                     <div className="min-w-0">
                       <b className="block truncate">
                         {member.full_name || "Unnamed member"}
                       </b>
-                      <span className="text-xs text-slate-500">
+
+                      <span className="text-xs text-slate-400">
                         {member.email} · Member
                       </span>
+
+                      <p className="mt-1 text-xs text-cyan-300">
+                        {workloadByMember[member.id] || 0} active tasks
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -1325,23 +1761,28 @@ export default function LeadDashboard() {
               )}
             </section>
           )}
+
         </div>
       </main>
     </div>
   );
 }
 
+// AVATAR COMPONENT
 function Avatar({ person, size = "h-10 w-10" }) {
   const initials = (
     person?.full_name || person?.email || "U"
-  ).trim().charAt(0).toUpperCase();
+  )
+    .trim()
+    .charAt(0)
+    .toUpperCase();
 
   if (person?.avatar_url) {
     return (
       <img
         src={person.avatar_url}
         alt={person.full_name || "Profile photo"}
-        className={`${size} shrink-0 rounded-full border border-slate-200 object-cover`}
+        className={`${size} shrink-0 rounded-full border border-slate-600 object-cover`}
       />
     );
   }
@@ -1355,46 +1796,52 @@ function Avatar({ person, size = "h-10 w-10" }) {
   );
 }
 
+// METRIC COMPONENT
 function Metric({ label, value }) {
   return (
-    <div className="rounded-lg bg-slate-50 p-3">
-      <p className="text-xs text-slate-500">{label}</p>
+    <div className="rounded-lg border border-white/10 bg-[#101C30] p-3">
+      <p className="text-xs text-slate-400">{label}</p>
       <b className="mt-1 block text-lg">{value}</b>
     </div>
   );
 }
 
+// STAT COMPONENT
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-      <span className="rounded-xl bg-purple-50 p-3 text-purple-700">
+    <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-[#0D1728] p-5">
+      <span className="rounded-xl bg-cyan-500/10 p-3 text-cyan-300">
         <Icon size={24} />
       </span>
+
       <div>
-        <p className="text-sm text-slate-500">{label}</p>
+        <p className="text-sm text-slate-400">{label}</p>
         <b className="text-2xl">{value}</b>
       </div>
     </div>
   );
 }
 
+// FORM FIELD COMPONENT
 function Field({ label, children }) {
   return (
-    <label className="block text-sm font-semibold text-slate-700">
+    <label className="block text-sm font-semibold text-slate-200">
       {label}
       <div className="mt-2">{children}</div>
     </label>
   );
 }
 
+// EMPTY STATE COMPONENT
 function Empty({ text }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+    <div className="rounded-xl border border-dashed border-slate-600 p-8 text-center text-sm text-slate-400">
       {text}
     </div>
   );
 }
 
+// TASK TABLE COMPONENT
 function TaskTable({
   tasks,
   memberName,
@@ -1402,50 +1849,120 @@ function TaskTable({
   canReview = false,
   onApprove,
 }) {
+  const today = new Date().toISOString().slice(0, 10);
+
   return tasks.length ? (
     <div className="space-y-3">
-      {tasks.map((task) => (
-        <div
-          key={task.id}
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-4"
-        >
-          <div className="min-w-0 flex-1">
-            <b>{task.title}</b>
-            <p className="mt-1 text-xs text-slate-500">
-              {domainName(task.domain_id)} · {memberName(task.assigned_to)} ·{" "}
-              {task.due_date ? `Due ${task.due_date}` : "No deadline"}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {task.description}
-            </p>
+      {tasks.map((task) => {
+        const priority = ["low", "medium", "high"].includes(
+          task.priority
+        )
+          ? task.priority
+          : "medium";
+
+        const overdue =
+          task.due_date &&
+          task.due_date < today &&
+          task.status !== "approved";
+
+        return (
+          <div
+            key={task.id}
+            className={`flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#101C30] p-4 ${
+              overdue ? "task-overdue" : ""
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <b>{task.title}</b>
+
+                <span
+                  className={`priority-badge priority-${priority}`}
+                >
+                  {priority}
+                </span>
+
+                {overdue && (
+                  <span className="overdue-label">
+                    OVERDUE
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-1 text-xs text-slate-400">
+                {domainName(task.domain_id)} ·{" "}
+                {memberName(task.assigned_to)} ·{" "}
+                {task.due_date
+                  ? `Due ${task.due_date}`
+                  : "No deadline"}
+              </p>
+
+              {task.description && (
+                <p className="mt-1 text-xs text-slate-400">
+                  {task.description}
+                </p>
+              )}
+
+              {task.review_comment && (
+                <p className="mt-2 rounded-lg bg-slate-800/70 p-2 text-xs text-slate-200">
+                  <b>Review feedback:</b> {task.review_comment}
+                </p>
+              )}
+            </div>
+
+            <span className="rounded-full bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300">
+              {statusLabel[task.status] || task.status}
+            </span>
+
+            <b className="text-sm">+{task.points} pts</b>
+
+            {canReview && task.status === "submitted" && (
+              <>
+                <button
+                  onClick={() => {
+                    const comment = window.prompt(
+                      "Optional approval feedback:",
+                      ""
+                    );
+
+                    if (comment === null) return;
+
+                    onApprove(task, "approved", comment);
+                  }}
+                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                >
+                  Approve
+                </button>
+
+                <button
+                  onClick={() => {
+                    const comment = window.prompt(
+                      "Please enter feedback for the member:",
+                      ""
+                    );
+
+                    if (comment === null) return;
+
+                    if (!comment.trim()) {
+                      window.alert(
+                        "Please enter a review comment before returning this task."
+                      );
+                      return;
+                    }
+
+                    onApprove(task, "rejected", comment);
+                  }}
+                  className="rounded-lg border border-red-400/40 px-3 py-2 text-xs text-red-300"
+                >
+                  Return
+                </button>
+              </>
+            )}
           </div>
-
-          <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
-            {statusLabel[task.status] || task.status}
-          </span>
-
-          <b className="text-sm">+{task.points} pts</b>
-
-          {canReview && task.status === "submitted" && (
-            <>
-              <button
-                onClick={() => onApprove(task, "approved")}
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
-              >
-                Approve
-              </button>
-              <button
-                onClick={() => onApprove(task, "rejected")}
-                className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700"
-              >
-                Return
-              </button>
-            </>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   ) : (
-    <Empty text="No tasks have been created yet." />
+    <Empty text="No tasks match the selected filters." />
   );
 }

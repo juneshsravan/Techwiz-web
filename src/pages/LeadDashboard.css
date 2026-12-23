@@ -1,175 +1,311 @@
 
-/* TECHWIZ LEAD DASHBOARD
-   Modern Dark Navy + Multi-Color Accents */
+/* =========================================
+   TECHWIZ LEAD DASHBOARD
+   Premium Navy + Cyan Theme
+========================================= */
 
 .lead-dashboard-theme {
-  --bg: #171A21;
-  --sidebar: #252B36;
-  --card: #26364A;
-  --card-inner: #202F42;
+  --bg: #080E1D;
+  --sidebar: #0D1728;
+  --card: #0D1728;
+  --card-inner: #14253A;
+  --input-bg: #172A40;
+  --input-hover: #1B324B;
   --border: rgba(148, 163, 184, 0.18);
-  --lavender: #A78BFA;
+
+  --cyan: #22D3EE;
   --blue: #60A5FA;
+  --lavender: #A78BFA;
   --teal: #2DD4BF;
+
   --text: #F8FAFC;
   --muted: #A8B4C5;
 
   min-height: 100vh;
-  background: var(--bg) !important;
-  color: var(--text) !important;
+  background: var(--bg);
+  color: var(--text);
 }
 
-/* Sidebar */
+/* SIDEBAR */
+
 .lead-dashboard-theme aside {
-  background: var(--sidebar) !important;
+  background: var(--sidebar);
   border-right: 1px solid var(--border);
 }
 
-/* Header */
+/* HEADER */
+
 .lead-dashboard-theme header {
-  background: var(--sidebar) !important;
-  color: var(--text) !important;
-  border-color: var(--border) !important;
+  color: var(--text);
+  border-color: var(--border);
 }
 
-/* Main background */
-.lead-dashboard-theme main {
-  background: var(--bg) !important;
-}
+/* DASHBOARD CARDS */
 
-/* Cards and sections */
 .lead-dashboard-theme section,
 .lead-dashboard-theme .dashboard-card {
-  background-color: var(--card) !important;
-  border-color: var(--border) !important;
-  color: var(--text) !important;
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--text);
 }
 
-/* Inner cards */
+/* INNER PANELS */
+
+.lead-dashboard-theme .lead-subpanel {
+  background: var(--card-inner);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* REMOVE UNWANTED BLACK BACKGROUNDS */
+
 .lead-dashboard-theme [class*="bg-white"],
 .lead-dashboard-theme [class*="bg-slate-50"] {
-  background: var(--card-inner) !important;
-  color: var(--text) !important;
+  background-color: var(--card-inner);
+  color: var(--text);
 }
 
-/* Text */
+/* TEXT COLORS */
+
 .lead-dashboard-theme [class*="text-slate-900"],
 .lead-dashboard-theme [class*="text-slate-800"],
 .lead-dashboard-theme [class*="text-slate-700"],
 .lead-dashboard-theme [class*="text-slate-600"] {
-  color: var(--text) !important;
+  color: var(--text);
 }
 
 .lead-dashboard-theme [class*="text-slate-500"],
 .lead-dashboard-theme [class*="text-slate-400"] {
-  color: var(--muted) !important;
-}
-
-/* Accent colours */
-.lead-dashboard-theme [class*="text-purple"] {
-  color: var(--lavender) !important;
-}
-
-.lead-dashboard-theme [class*="bg-purple"] {
-  background: linear-gradient(
-    135deg,
-    #8B5CF6,
-    #6366F1
-  ) !important;
-  color: white !important;
-}
-
-/* Navigation */
-.lead-dashboard-theme aside nav button {
   color: var(--muted);
 }
 
-.lead-dashboard-theme aside nav button[class*="bg-purple"] {
-  background: linear-gradient(
-    135deg,
-    #8B5CF6,
-    #6366F1
-  ) !important;
-  color: white !important;
-}
+/* BUTTONS */
 
-/* Buttons */
 .lead-dashboard-theme button {
   transition: all 0.2s ease;
 }
 
 .lead-dashboard-theme button:hover {
-  filter: brightness(1.12);
+  filter: brightness(1.1);
 }
 
-/* Form fields */
+.lead-dashboard-theme button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* =========================================
+   PREMIUM INPUTS AND FORM CONTROLS
+========================================= */
+
 .lead-dashboard-theme input,
 .lead-dashboard-theme select,
 .lead-dashboard-theme textarea {
-  background: #171A21 !important;
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 14px;
+
+  background-color: var(--input-bg) !important;
   color: var(--text) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 10px;
+
+  border: 1px solid #344B65 !important;
+  border-radius: 11px !important;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+
+  outline: none;
+  box-shadow: none;
+
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
+
+/* TEXTAREA */
+
+.lead-dashboard-theme textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* PLACEHOLDER */
 
 .lead-dashboard-theme input::placeholder,
 .lead-dashboard-theme textarea::placeholder {
-  color: var(--muted) !important;
+  color: #91A4BA !important;
+  opacity: 1;
 }
+
+/* HOVER */
+
+.lead-dashboard-theme input:hover,
+.lead-dashboard-theme select:hover,
+.lead-dashboard-theme textarea:hover {
+  background-color: var(--input-hover) !important;
+  border-color: #4B6B8B !important;
+}
+
+/* FOCUS */
 
 .lead-dashboard-theme input:focus,
 .lead-dashboard-theme select:focus,
 .lead-dashboard-theme textarea:focus {
+  background-color: var(--input-hover) !important;
+  border-color: var(--cyan) !important;
+
   outline: none;
-  border-color: var(--blue) !important;
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.15);
+
+  box-shadow:
+    0 0 0 3px rgba(34, 211, 238, 0.13) !important;
 }
 
-/* Status accents */
-.lead-dashboard-theme .status-approved {
-  color: var(--teal);
+/* DROPDOWN */
+
+.lead-dashboard-theme select {
+  cursor: pointer;
+  color-scheme: dark;
 }
 
-.lead-dashboard-theme .status-pending {
-  color: var(--blue);
+/* DATE PICKER */
+
+.lead-dashboard-theme input[type="date"] {
+  color-scheme: dark;
 }
 
-/* Borders */
-.lead-dashboard-theme article,
-.lead-dashboard-theme section > div > div {
-  border-color: var(--border);
+/* NUMBER INPUT */
+
+.lead-dashboard-theme input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Scrollbar */
+/* FILE INPUT */
+
+.lead-dashboard-theme input[type="file"] {
+  background: transparent !important;
+  border: none !important;
+  padding: 0;
+}
+
+/* CHECKBOX */
+
+.lead-dashboard-theme input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-height: auto;
+  accent-color: var(--cyan);
+}
+
+/* =========================================
+   SEARCH BAR
+========================================= */
+
+.lead-dashboard-theme .lead-search {
+  background: var(--input-bg);
+  border: 1px solid #344B65;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.lead-dashboard-theme .lead-search:focus-within {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.1);
+}
+
+/* =========================================
+   TASK PRIORITY BADGES
+========================================= */
+
+.lead-dashboard-theme .priority-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.lead-dashboard-theme .priority-high {
+  color: #FDA4AF;
+  background: rgba(244, 63, 94, 0.13);
+}
+
+.lead-dashboard-theme .priority-medium {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.13);
+}
+
+.lead-dashboard-theme .priority-low {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.13);
+}
+
+/* =========================================
+   TASK STATUS AND OVERDUE
+========================================= */
+
+.lead-dashboard-theme .task-overdue {
+  border-color: rgba(248, 113, 113, 0.65) !important;
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.12);
+}
+
+.lead-dashboard-theme .overdue-label {
+  color: #FCA5A5;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* =========================================
+   SCROLLBAR
+========================================= */
+
 .lead-dashboard-theme ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
+.lead-dashboard-theme ::-webkit-scrollbar-track {
+  background: #0D1728;
+}
+
 .lead-dashboard-theme ::-webkit-scrollbar-thumb {
-  background: #475569;
+  background: #344B65;
   border-radius: 10px;
 }
 
-/* Mobile */
-@media (max-width: 768px) {
+.lead-dashboard-theme ::-webkit-scrollbar-thumb:hover {
+  background: #4B6B8B;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1023px) {
   .lead-dashboard-theme aside {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
 }
-.lead-dashboard-theme {
-  background: #171A21 !important;
-}
 
-.lead-dashboard-theme aside {
-  background: #252B36 !important;
+@media (max-width: 640px) {
+  .lead-dashboard-theme input,
+  .lead-dashboard-theme select,
+  .lead-dashboard-theme textarea {
+    font-size: 16px;
+  }
 }
-
-.lead-dashboard-theme main {
-  background: #171A21 !important;
-}
-
-.lead-dashboard-theme header {
-  background: #252B36 !important;
+/* Hide the profile photo file input */
+.lead-dashboard-theme input[type="file"] {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
