@@ -175,3 +175,76 @@ img {
     background-size: 30px 30px;
   }
 }
+
+/* TechWiz logo glow and orbit animations */
+
+.techwiz-hero-logo {
+  filter: drop-shadow(0 0 22px rgba(192, 38, 211, 0.48));
+  animation: techwiz-logo-breathe 4s ease-in-out infinite;
+}
+
+.techwiz-orbit {
+  pointer-events: none;
+  transform-origin: center;
+}
+
+.techwiz-orbit-one {
+  animation: techwiz-orbit-spin 26s linear infinite;
+}
+
+.techwiz-orbit-two {
+  animation: techwiz-orbit-spin 34s linear infinite reverse;
+}
+
+.techwiz-orbit-three {
+  animation: techwiz-orbit-pulse 5s ease-in-out infinite;
+}
+
+@keyframes techwiz-logo-breathe {
+  0%, 100% {
+    filter: drop-shadow(0 0 16px rgba(192, 38, 211, .35));
+    transform: scale(1);
+  }
+
+  50% {
+    filter: drop-shadow(0 0 30px rgba(192, 38, 211, .65));
+    transform: scale(1.025);
+  }
+}
+
+@keyframes techwiz-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes techwiz-orbit-pulse {
+  0%, 100% {
+    opacity: .45;
+    transform: scale(.98);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .techwiz-hero-logo,
+  .techwiz-orbit-one,
+  .techwiz-orbit-two,
+  .techwiz-orbit-three {
+    animation: none !important;
+  }
+}

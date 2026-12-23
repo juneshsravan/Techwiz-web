@@ -814,9 +814,13 @@ if (!data) {
 
         {/* BRAND */}
         <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
-          <span className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-300">
-            <ShieldCheck size={27} />
-          </span>
+          <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-purple-400/50 bg-[#120d24] shadow-[0_0_24px_rgba(168,85,247,0.28)]">
+            <img
+              src="/techwiz-logo.webp"
+              alt="TechWiz Club logo"
+              className="h-full w-full rounded-full object-cover"
+            />
+          </div>
 
           <div>
             <b className="text-xl font-black tracking-tight">
