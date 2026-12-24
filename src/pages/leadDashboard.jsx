@@ -812,25 +812,27 @@ if (!data) {
       {/* FIXED SIDEBAR */}
       <aside className="w-full shrink-0 bg-[#0D1728] text-white lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen lg:w-[298px] lg:flex-col lg:overflow-y-auto">
 
-        {/* BRAND */}
-        <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
-          <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-purple-400/50 bg-[#120d24] shadow-[0_0_24px_rgba(168,85,247,0.28)]">
-            <img
-              src="/techwiz-logo.webp"
-              alt="TechWiz Club logo"
-              className="h-full w-full rounded-full object-cover"
-            />
-          </div>
+      <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
+  {/* Circular TechWiz Logo */}
+  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-purple-400/60 bg-[#120d24] shadow-[0_0_22px_rgba(168,85,247,0.35)]">
+  <img
+    src="/techwiz-logo.png"
+    alt="TechWiz official logo"
+    className="h-full w-full rounded-full object-cover"
+  />
+</div>
 
-          <div>
-            <b className="text-xl font-black tracking-tight">
-              TECHWIZ
-            </b>
-            <p className="text-sm text-slate-400">
-              Lead workspace
-            </p>
-          </div>
-        </div>
+  {/* Brand Name and Tagline */}
+  <div className="min-w-0">
+    <h2 className="text-xl font-extrabold tracking-tight text-white">
+      TECHWIZ
+    </h2>
+
+    <p className="mt-1 whitespace-nowrap text-xs font-semibold tracking-wide text-cyan-300">
+      Build · Collaborate · Innovate
+    </p>
+  </div>
+</div>
 
         {/* SIDEBAR LABEL */}
         <div className="px-7 pt-7">

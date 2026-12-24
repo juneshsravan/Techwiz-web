@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/supabase";
@@ -33,38 +32,51 @@ export default function AdminMembers() {
     );
   }
 
+  // VERIFY ADMIN ACCESS
+
   async function verifyAdmin() {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      navigate("/login", { replace: true });
-      return false;
-    }
+      if (authError || !user) {
+        navigate("/login", { replace: true });
+        return false;
+      }
 
-    const { data: profile, error: profileError } =
-      await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
+      const { data: profile, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
 
-    if (profileError) {
-      setError(profileError.message);
-      return false;
-    }
+      if (profileError) {
+        throw profileError;
+      }
 
-    if (profile?.role !== "admin") {
+      if (profile?.role !== "admin") {
+        setError(
+          "Only administrators can access member management."
+        );
+        return false;
+      }
+
+      return true;
+    } catch (err) {
+      console.error("Admin verification error:", err);
+
       setError(
-        "Only administrators can access member management."
+        err.message || "Unable to verify administrator access."
       );
+
       return false;
     }
-
-    return true;
   }
+
+  // LOAD MEMBERS
 
   async function loadMembers() {
     setLoading(true);
@@ -76,7 +88,7 @@ export default function AdminMembers() {
 
       if (!allowed) {
         setMembers([]);
-        return false;
+        return;
       }
 
       const { data, error: fetchError } = await supabase
@@ -86,18 +98,17 @@ export default function AdminMembers() {
         )
         .order("created_at", { ascending: false });
 
-      if (fetchError) throw fetchError;
+      if (fetchError) {
+        throw fetchError;
+      }
 
       setMembers(data || []);
-      return true;
     } catch (err) {
       console.error("Member loading error:", err);
 
       setError(
         err.message || "Could not load members."
       );
-
-      return false;
     } finally {
       setLoading(false);
     }
@@ -138,7 +149,9 @@ export default function AdminMembers() {
           .select("id, role, membership_status")
           .single();
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        throw updateError;
+      }
 
       if (!data) {
         throw new Error(
@@ -295,7 +308,7 @@ export default function AdminMembers() {
               response.message ||
               errorMessage;
           } catch {
-            // Use the original error message.
+            // Keep the original error message.
           }
         }
 
@@ -369,19 +382,43 @@ export default function AdminMembers() {
       member.membership_status === "approved"
   ).length;
 
+  // PAGE UI
+
   return (
     <div className="min-h-screen bg-[#050711] px-5 py-8 text-white md:px-10">
       <div className="mx-auto max-w-7xl">
 
-        {/* BACK BUTTON */}
+        {/* TECHWIZ BRANDING */}
 
-        <button
-          onClick={() => navigate("/admin")}
-          className="mb-8 flex items-center gap-2 text-gray-400 hover:text-cyan-300"
-        >
-          <ArrowLeft size={18} />
-          Back to Admin Dashboard
-        </button>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-white/10 pb-6">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-purple-400/60 bg-[#120d24] shadow-[0_0_22px_rgba(168,85,247,0.35)]">
+              <img
+                src="/techwiz-logo.png"
+                alt="TechWiz official logo"
+                className="h-full w-full rounded-full object-contain p-1"
+              />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-white">
+                TECHWIZ
+              </h2>
+
+              <p className="mt-1 text-xs font-semibold tracking-wide text-cyan-300">
+                Build · Collaborate · Innovate
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => navigate("/admin")}
+            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-gray-300 transition hover:border-cyan-400/40 hover:text-cyan-300"
+          >
+            <ArrowLeft size={18} />
+            Back to Admin Dashboard
+          </button>
+        </div>
 
         {/* HEADER */}
 
@@ -406,7 +443,7 @@ export default function AdminMembers() {
             disabled={
               loading || processingId !== null
             }
-            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 hover:border-cyan-400/40 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 transition hover:border-cyan-400/40 disabled:opacity-50"
           >
             <RefreshCw
               size={17}
@@ -469,7 +506,7 @@ export default function AdminMembers() {
           </div>
         )}
 
-        {/* MEMBER MANAGEMENT TABLE */}
+        {/* MEMBER MANAGEMENT */}
 
         <section className="mt-8 rounded-2xl border border-white/10 bg-[#0D1323] p-5 md:p-7">
 
@@ -488,7 +525,7 @@ export default function AdminMembers() {
                   setSearch(e.target.value)
                 }
                 placeholder="Search by member name or email..."
-                className="w-full rounded-xl border border-white/10 bg-[#080D1B] py-3 pl-12 pr-4 outline-none focus:border-cyan-400"
+                className="w-full rounded-xl border border-white/10 bg-[#080D1B] py-3 pl-12 pr-4 text-white outline-none transition placeholder:text-gray-500 focus:border-cyan-400"
               />
             </div>
 
@@ -497,29 +534,17 @@ export default function AdminMembers() {
               onChange={(e) =>
                 setFilter(e.target.value)
               }
-              className="rounded-xl border border-white/10 bg-[#080D1B] px-4 py-3 outline-none focus:border-cyan-400"
+              className="rounded-xl border border-white/10 bg-[#080D1B] px-4 py-3 text-white outline-none transition focus:border-cyan-400"
             >
-              <option value="all">
-                All Profiles
-              </option>
-
-              <option value="pending">
-                Pending
-              </option>
-
-              <option value="approved">
-                Approved
-              </option>
-
-              <option value="leads">
-                Leads
-              </option>
-
-              <option value="admins">
-                Admins
-              </option>
+              <option value="all">All Profiles</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="leads">Leads</option>
+              <option value="admins">Admins</option>
             </select>
           </div>
+
+          {/* MEMBERS TABLE */}
 
           <div className="mt-6 overflow-x-auto">
             {loading ? (
@@ -535,21 +560,10 @@ export default function AdminMembers() {
               <table className="w-full min-w-[950px] text-left">
                 <thead>
                   <tr className="border-b border-white/10 text-sm text-gray-500">
-                    <th className="px-4 py-4">
-                      Member
-                    </th>
-
-                    <th className="px-4 py-4">
-                      Role
-                    </th>
-
-                    <th className="px-4 py-4">
-                      Membership
-                    </th>
-
-                    <th className="px-4 py-4">
-                      Actions
-                    </th>
+                    <th className="px-4 py-4">Member</th>
+                    <th className="px-4 py-4">Role</th>
+                    <th className="px-4 py-4">Membership</th>
+                    <th className="px-4 py-4">Actions</th>
                   </tr>
                 </thead>
 
@@ -557,7 +571,7 @@ export default function AdminMembers() {
                   {filteredMembers.map((member) => (
                     <tr
                       key={member.id}
-                      className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]"
+                      className="border-b border-white/5 last:border-0 transition hover:bg-white/[0.02]"
                     >
                       {/* MEMBER INFORMATION */}
 
@@ -566,7 +580,7 @@ export default function AdminMembers() {
                           {memberName(member)}
                         </p>
 
-                        {member.full_name && (
+                        {member.email && (
                           <p className="mt-1 text-sm text-gray-500">
                             {member.email}
                           </p>
@@ -585,7 +599,7 @@ export default function AdminMembers() {
                               : "bg-white/5 text-gray-300"
                           }`}
                         >
-                          {member.role}
+                          {member.role || "member"}
                         </span>
                       </td>
 
@@ -600,7 +614,7 @@ export default function AdminMembers() {
                               : "bg-yellow-400/10 text-yellow-300"
                           }`}
                         >
-                          {member.membership_status}
+                          {member.membership_status || "unknown"}
                         </span>
                       </td>
 
@@ -621,7 +635,7 @@ export default function AdminMembers() {
                                 onClick={() =>
                                   approveMember(member)
                                 }
-                                className="rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-black hover:bg-emerald-300 disabled:opacity-50"
+                                className="rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-black transition hover:bg-emerald-300 disabled:opacity-50"
                               >
                                 Approve
                               </button>
@@ -639,7 +653,7 @@ export default function AdminMembers() {
                                 onClick={() =>
                                   promoteToLead(member)
                                 }
-                                className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black hover:bg-cyan-300 disabled:opacity-50"
+                                className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black transition hover:bg-cyan-300 disabled:opacity-50"
                               >
                                 Assign Lead
                               </button>
@@ -655,7 +669,7 @@ export default function AdminMembers() {
                               onClick={() =>
                                 removeLeadRole(member)
                               }
-                              className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold text-orange-300 hover:bg-orange-400/10 disabled:opacity-50"
+                              className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold text-orange-300 transition hover:bg-orange-400/10 disabled:opacity-50"
                             >
                               Remove Lead
                             </button>
@@ -673,14 +687,14 @@ export default function AdminMembers() {
                               onClick={() =>
                                 deleteMember(member)
                               }
-                              className="flex items-center gap-2 rounded-lg border border-red-400/40 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-400/20 disabled:opacity-50"
+                              className="flex items-center gap-2 rounded-lg border border-red-400/40 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300 transition hover:bg-red-400/20 disabled:opacity-50"
                             >
                               <Trash2 size={14} />
                               Remove Member
                             </button>
                           )}
 
-                          {/* PROTECT ADMIN */}
+                          {/* ADMIN PROTECTION */}
 
                           {member.role === "admin" && (
                             <span className="flex items-center gap-1 text-xs text-purple-300">
@@ -688,6 +702,8 @@ export default function AdminMembers() {
                               Administrator
                             </span>
                           )}
+
+                          {/* PROCESSING STATUS */}
 
                           {processingId === member.id && (
                             <span className="flex items-center gap-1 text-xs text-cyan-300">

@@ -645,11 +645,10 @@ export default function AdminDashboard() {
       setTaskReviewingId(null);
     }
   }
-
-  function openPage(route) {
-    setMobileMenu(false);
-    navigate(route);
-  }
+function openPage(route) {
+  setMobileMenu(false);
+  navigate(route);
+}
 
   async function assignLead(member) {
     if (processingId !== null) return;
@@ -880,8 +879,13 @@ export default function AdminDashboard() {
 
       <div className="flex items-center justify-between border-b border-purple-500/20 bg-[#0b0c1c] p-4 lg:hidden">
         <div className="flex items-center gap-3">
-          <Code2 className="text-purple-400" />
-          <span className="text-xl font-bold">TechWiz Club</span>
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-purple-400/60 bg-[#120d24] shadow-[0_0_22px_rgba(168,85,247,0.35)]">
+            <img src="/techwiz-logo.png" alt="TechWiz official logo" className="h-full w-full rounded-full object-cover" />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-xl font-bold">TECHWIZ</span>
+            <span className="mt-1 block whitespace-nowrap text-[11px] font-semibold tracking-wide text-cyan-300">Build · Collaborate · Innovate</span>
+          </div>
         </div>
 
         <button
@@ -899,14 +903,13 @@ export default function AdminDashboard() {
           mobileMenu ? "flex" : "hidden"
         } flex-col border-r border-purple-500/20 bg-gradient-to-b from-[#15102b] via-[#090c1b] to-[#100c24] p-5 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:overflow-y-auto`}
       >
-        <div className="flex items-center gap-3 py-3">
-          <div className="rounded-xl bg-purple-500/15 p-3 text-purple-400 shadow-[0_0_25px_rgba(168,85,247,0.25)]">
-            <Code2 size={30} />
+        <div className="flex items-center gap-3 border-b border-white/10 py-4">
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-purple-400/60 bg-[#120d24] shadow-[0_0_22px_rgba(168,85,247,0.35)]">
+            <img src="/techwiz-logo.png" alt="TechWiz official logo" className="h-full w-full rounded-full object-cover" />
           </div>
-
-          <div>
-            <h1 className="text-xl font-black">TechWiz Club</h1>
-            <p className="text-xs text-gray-400">Admin Portal</p>
+          <div className="min-w-0">
+            <h1 className="text-xl font-black tracking-tight">TECHWIZ</h1>
+            <p className="mt-1 whitespace-nowrap text-xs font-semibold tracking-wide text-cyan-300">Build · Collaborate · Innovate</p>
           </div>
         </div>
 

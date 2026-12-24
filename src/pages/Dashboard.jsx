@@ -708,21 +708,27 @@ export default function Dashboard() {
         {/* SIDEBAR */}
         <aside className="border-b border-white/10 bg-[#0B1425] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-screen lg:w-[298px] lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:border-white/10">
 
-          {/* BRAND */}
           <div className="flex items-center gap-4 border-b border-white/10 px-6 py-6">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300">
-              <ShieldCheck size={29} />
-            </div>
+  {/* Official circular TechWiz emblem */}
+  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-purple-400 bg-[#160d2b] shadow-[0_0_25px_rgba(168,85,247,0.35)]">
+    <img
+      src="/techwiz-logo.png"
+      alt="Official TechWiz wizard emblem"
+      className="h-full w-full rounded-full object-cover object-center"
+    />
+  </div>
 
-            <div>
-              <h2 className="text-xl font-black tracking-tight">
-                TECHWIZ
-              </h2>
-              <p className="mt-0.5 text-sm text-slate-400">
-                Member workspace
-              </p>
-            </div>
-          </div>
+  {/* Brand text */}
+  <div className="min-w-0">
+    <h2 className="text-xl font-extrabold tracking-tight text-white">
+      TECHWIZ
+    </h2>
+
+    <p className="mt-1 whitespace-nowrap text-xs font-bold text-cyan-300">
+      Build · Collaborate · Innovate
+    </p>
+  </div>
+</div>
 
           {/* NAVIGATION LABEL */}
           <div className="px-7 pt-7">
